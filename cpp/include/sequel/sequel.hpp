@@ -4,6 +4,7 @@
 extern "C" {
 #endif
 #include <sequel.h>
+#include <sequel/api.h>
 #include <sequel/analysis.h>
 #include <sequel/query.h>
 #ifdef __cplusplus
@@ -38,21 +39,21 @@ enum class dialect : unsigned {
   clickhouse = SEQUEL_CLICKHOUSE,
 };
 
-struct diagnostic {
+struct SEQUEL_CXX_API diagnostic {
   sequel_diagnostic_t native{};
 
   [[nodiscard]] std::string code_name() const;
   [[nodiscard]] std::string message() const;
 };
 
-struct error {
+struct SEQUEL_CXX_API error {
   status code;
   std::optional<diagnostic> detail;
 
   [[nodiscard]] std::string message() const;
 };
 
-class document {
+class SEQUEL_CXX_API document {
 public:
   document() = default;
   ~document();
@@ -76,7 +77,7 @@ private:
   sequel_query_document_t *query_ = nullptr;
 };
 
-class metadata {
+class SEQUEL_CXX_API metadata {
 public:
   metadata() = default;
   ~metadata();
@@ -120,7 +121,7 @@ struct analysis_options {
   bool include_lints = false;
 };
 
-class analysis {
+class SEQUEL_CXX_API analysis {
 public:
   analysis() = default;
   ~analysis();
@@ -153,7 +154,7 @@ private:
   std::string_view status_, omission_reason_, text_, summary_, formatted_, operation_, fingerprint_;
 };
 
-class query_analysis {
+class SEQUEL_CXX_API query_analysis {
 public:
   query_analysis() = default;
   ~query_analysis();
