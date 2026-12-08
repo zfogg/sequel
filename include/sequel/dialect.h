@@ -7,6 +7,10 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include <sequel/status.h>
+
+SEQUEL_EXTERN_C_BEGIN
+
 /** Dialect-specific lexical and syntactic rules. */
 typedef enum { SEQUEL_GENERIC, SEQUEL_SQLITE, SEQUEL_POSTGRESQL, SEQUEL_DUCKDB, SEQUEL_MYSQL, SEQUEL_CLICKHOUSE } sequel_dialect_t;
 
@@ -130,3 +134,5 @@ SEQUEL_API const sequel_operator_definition_t *sequel_dialect_operator(sequel_di
  * @param keyword_id Argument supplied by the caller.
  */
 SEQUEL_API const sequel_clause_definition_t *sequel_dialect_clause(sequel_dialect_t dialect, unsigned keyword_id);
+
+SEQUEL_EXTERN_C_END

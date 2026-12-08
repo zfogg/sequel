@@ -10,6 +10,9 @@
 #include <sequel/diagnostics.h>
 #include <sequel/fingerprint.h>
 #include <sequel/formatter.h>
+#include <sequel/status.h>
+
+SEQUEL_EXTERN_C_BEGIN
 
 /** @brief Opaque owned semantic analysis result. */
 typedef struct sequel_query_analysis sequel_query_analysis_t;
@@ -168,7 +171,7 @@ SEQUEL_API void sequel_query_analysis_options_init(sequel_query_analysis_options
 
 /** Build an owned semantic analysis object from an immutable syntax document. */
 SEQUEL_API sequel_status_t sequel_analyze_document(const sequel_syntax_document_t *syntax, const sequel_query_document_t *query, const sequel_query_analysis_options_t *options,
-                                        const sequel_cancellation_t *cancellation, sequel_query_analysis_t **out);
+                                                   const sequel_cancellation_t *cancellation, sequel_query_analysis_t **out);
 
 /** Release a document analysis object. NULL is permitted. */
 SEQUEL_API void sequel_query_analysis_free(sequel_query_analysis_t *analysis);
@@ -214,3 +217,5 @@ SEQUEL_API const sequel_analysis_source_map_t *sequel_query_analysis_sanitized_m
 
 /** Return the sanitized-to-formatted provenance map when requested. */
 SEQUEL_API const sequel_analysis_source_map_t *sequel_query_analysis_formatted_map(const sequel_query_analysis_t *analysis);
+
+SEQUEL_EXTERN_C_END
