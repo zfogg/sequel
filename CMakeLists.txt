@@ -152,6 +152,7 @@ target_sources(sequel PRIVATE
   lib/summary/repair.c
   lib/analysis/statements.c)
 add_library(sequel::sequel ALIAS sequel)
+target_compile_definitions(sequel PRIVATE "$<$<CONFIG:Debug>:DEBUG_MEMORY>")
 target_sources(sequel PRIVATE
   lib/access.c
   lib/visit/query.c
@@ -196,6 +197,7 @@ if(SEQUEL_BUILD_CXX)
   endif()
   add_library(sequel_cxx cpp/sequel.cpp)
   add_library(sequel::cxx ALIAS sequel_cxx)
+  target_compile_definitions(sequel_cxx PRIVATE "$<$<CONFIG:Debug>:DEBUG_MEMORY>")
   target_compile_options(sequel_cxx PUBLIC "$<$<COMPILE_LANGUAGE:CXX>:${SEQUEL_CXX_DRAFT_FLAG}>")
   target_include_directories(sequel_cxx PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/cpp/include>
