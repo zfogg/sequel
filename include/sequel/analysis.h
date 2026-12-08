@@ -2,6 +2,7 @@
  * @brief Unified analysis, lints, bindings, fingerprints, and maps.
  */
 #pragma once
+#include <sequel/api.h>
 
 #include <stdbool.h>
 
@@ -83,7 +84,7 @@ typedef struct {
  * @param[out] out Caller-owned result structure.
  * @return Status describing success or failure.
  */
-sequel_status_t sequel_analyze_n(const char *sql, size_t length, const sequel_analysis_options_t *options, sequel_analysis_t *out);
+SEQUEL_API sequel_status_t sequel_analyze_n(const char *sql, size_t length, const sequel_analysis_options_t *options, sequel_analysis_t *out);
 /**
  * @brief Analyze.
  * @param sql Argument supplied by the caller.
@@ -91,12 +92,12 @@ sequel_status_t sequel_analyze_n(const char *sql, size_t length, const sequel_an
  * @param out Argument supplied by the caller.
  * @return Status describing success or failure.
  */
-sequel_status_t sequel_analyze(const char *sql, const sequel_analysis_options_t *options, sequel_analysis_t *out);
+SEQUEL_API sequel_status_t sequel_analyze(const char *sql, const sequel_analysis_options_t *options, sequel_analysis_t *out);
 /**
  * @brief Analysis free.
  * @param out Argument supplied by the caller.
  */
-void sequel_analysis_free(sequel_analysis_t *out);
+SEQUEL_API void sequel_analysis_free(sequel_analysis_t *out);
 
 /**
  * @brief Source map range.
@@ -107,7 +108,7 @@ void sequel_analysis_free(sequel_analysis_t *out);
  * @param out Argument supplied by the caller.
  * @return Status describing success or failure.
  */
-sequel_status_t sequel_source_map_range(const sequel_source_map_t *map, size_t start, size_t end, bool reverse, sequel_mapped_range_t *out);
+SEQUEL_API sequel_status_t sequel_source_map_range(const sequel_source_map_t *map, size_t start, size_t end, bool reverse, sequel_mapped_range_t *out);
 /**
  * @brief Utf8 to utf16.
  * @param text Argument supplied by the caller.
@@ -116,7 +117,7 @@ sequel_status_t sequel_source_map_range(const sequel_source_map_t *map, size_t s
  * @param units Argument supplied by the caller.
  * @return Status describing success or failure.
  */
-sequel_status_t sequel_utf8_to_utf16(const char *text, size_t length, size_t offset, size_t *units);
+SEQUEL_API sequel_status_t sequel_utf8_to_utf16(const char *text, size_t length, size_t offset, size_t *units);
 /**
  * @brief Utf16 to utf8.
  * @param text Argument supplied by the caller.
@@ -125,7 +126,7 @@ sequel_status_t sequel_utf8_to_utf16(const char *text, size_t length, size_t off
  * @param offset Argument supplied by the caller.
  * @return Status describing success or failure.
  */
-sequel_status_t sequel_utf16_to_utf8(const char *text, size_t length, size_t units, size_t *offset);
+SEQUEL_API sequel_status_t sequel_utf16_to_utf8(const char *text, size_t length, size_t units, size_t *offset);
 
 typedef struct {
   bool include_bindings;
@@ -163,53 +164,53 @@ typedef struct {
 } sequel_analysis_source_map_t;
 
 /** Initialize document-analysis options with all semantic collections enabled. */
-void sequel_query_analysis_options_init(sequel_query_analysis_options_t *options);
+SEQUEL_API void sequel_query_analysis_options_init(sequel_query_analysis_options_t *options);
 
 /** Build an owned semantic analysis object from an immutable syntax document. */
-sequel_status_t sequel_analyze_document(const sequel_syntax_document_t *syntax, const sequel_query_document_t *query, const sequel_query_analysis_options_t *options,
+SEQUEL_API sequel_status_t sequel_analyze_document(const sequel_syntax_document_t *syntax, const sequel_query_document_t *query, const sequel_query_analysis_options_t *options,
                                         const sequel_cancellation_t *cancellation, sequel_query_analysis_t **out);
 
 /** Release a document analysis object. NULL is permitted. */
-void sequel_query_analysis_free(sequel_query_analysis_t *analysis);
+SEQUEL_API void sequel_query_analysis_free(sequel_query_analysis_t *analysis);
 
 /** Return the normalized query document supplied to the analysis object. The pointer is borrowed. */
-const sequel_query_document_t *sequel_query_analysis_query(const sequel_query_analysis_t *analysis);
+SEQUEL_API const sequel_query_document_t *sequel_query_analysis_query(const sequel_query_analysis_t *analysis);
 
 /** Return the diagnostics owned by the analysis object. */
-const sequel_diagnostic_list_t *sequel_query_analysis_diagnostics(const sequel_query_analysis_t *analysis);
+SEQUEL_API const sequel_diagnostic_list_t *sequel_query_analysis_diagnostics(const sequel_query_analysis_t *analysis);
 
 /** Return canonical bind metadata borrowed from the retained query document. */
-const sequel_parameter_info_t *sequel_query_analysis_parameters(const sequel_query_analysis_t *analysis, size_t *count);
+SEQUEL_API const sequel_parameter_info_t *sequel_query_analysis_parameters(const sequel_query_analysis_t *analysis, size_t *count);
 
 /** Return statement metadata borrowed from the retained query document. */
-const sequel_statement_info_t *sequel_query_analysis_statements(const sequel_query_analysis_t *analysis, size_t *count);
+SEQUEL_API const sequel_statement_info_t *sequel_query_analysis_statements(const sequel_query_analysis_t *analysis, size_t *count);
 
 /** Return relations when relation collection was requested. */
-const sequel_relation_info_t *sequel_query_analysis_relations(const sequel_query_analysis_t *analysis, size_t *count);
+SEQUEL_API const sequel_relation_info_t *sequel_query_analysis_relations(const sequel_query_analysis_t *analysis, size_t *count);
 
 /** Return joins when relation collection was requested. */
-const sequel_join_info_t *sequel_query_analysis_joins(const sequel_query_analysis_t *analysis, size_t *count);
+SEQUEL_API const sequel_join_info_t *sequel_query_analysis_joins(const sequel_query_analysis_t *analysis, size_t *count);
 
 /** Return projections when projection collection was requested. */
-const sequel_projection_info_t *sequel_query_analysis_projections(const sequel_query_analysis_t *analysis, size_t *count);
+SEQUEL_API const sequel_projection_info_t *sequel_query_analysis_projections(const sequel_query_analysis_t *analysis, size_t *count);
 
 /** Return predicates when predicate collection was requested. */
-const sequel_predicate_info_t *sequel_query_analysis_predicates(const sequel_query_analysis_t *analysis, size_t *count);
+SEQUEL_API const sequel_predicate_info_t *sequel_query_analysis_predicates(const sequel_query_analysis_t *analysis, size_t *count);
 
 /** Return the optional normalized summary owned by the analysis object. */
-const sequel_text_result_t *sequel_query_analysis_summary(const sequel_query_analysis_t *analysis);
+SEQUEL_API const sequel_text_result_t *sequel_query_analysis_summary(const sequel_query_analysis_t *analysis);
 
 /** Return the optional sanitized SQL owned by the analysis object. */
-const sequel_text_result_t *sequel_query_analysis_sanitized_sql(const sequel_query_analysis_t *analysis);
+SEQUEL_API const sequel_text_result_t *sequel_query_analysis_sanitized_sql(const sequel_query_analysis_t *analysis);
 
 /** Return the optional formatted SQL owned by the analysis object. */
-const sequel_text_result_t *sequel_query_analysis_formatted_sql(const sequel_query_analysis_t *analysis);
+SEQUEL_API const sequel_text_result_t *sequel_query_analysis_formatted_sql(const sequel_query_analysis_t *analysis);
 
 /** Copy the optional requested fingerprint into a caller-provided buffer. */
-sequel_status_t sequel_query_analysis_fingerprint(const sequel_query_analysis_t *analysis, char out[SEQUEL_FINGERPRINT_LENGTH]);
+SEQUEL_API sequel_status_t sequel_query_analysis_fingerprint(const sequel_query_analysis_t *analysis, char out[SEQUEL_FINGERPRINT_LENGTH]);
 
 /** Return the original-to-sanitized provenance map when requested. */
-const sequel_analysis_source_map_t *sequel_query_analysis_sanitized_map(const sequel_query_analysis_t *analysis);
+SEQUEL_API const sequel_analysis_source_map_t *sequel_query_analysis_sanitized_map(const sequel_query_analysis_t *analysis);
 
 /** Return the sanitized-to-formatted provenance map when requested. */
-const sequel_analysis_source_map_t *sequel_query_analysis_formatted_map(const sequel_query_analysis_t *analysis);
+SEQUEL_API const sequel_analysis_source_map_t *sequel_query_analysis_formatted_map(const sequel_query_analysis_t *analysis);

@@ -2,6 +2,7 @@
  * @brief Value-free parameter descriptors and bind-arity validation.
  */
 #pragma once
+#include <sequel/api.h>
 
 #include <stddef.h>
 
@@ -21,4 +22,4 @@ typedef struct {
 } sequel_bind_descriptor_t;
 
 /** Validate supplied arity for one statement without reading values. */
-sequel_status_t sequel_check_binds(const sequel_bind_descriptor_t *binds, size_t count, size_t statement_index, size_t supplied_slots);
+SEQUEL_API sequel_status_t sequel_check_binds(const sequel_bind_descriptor_t *binds, size_t count, size_t statement_index, size_t supplied_slots);
