@@ -22,4 +22,5 @@ typedef enum { SEQUEL_FINGERPRINT_TOKENS = 0, SEQUEL_FINGERPRINT_SYNTAX, SEQUEL_
  * @param[out] out Caller-owned buffer of @ref SEQUEL_FINGERPRINT_LENGTH bytes.
  * @return @ref SEQUEL_STATUS_OK on success, or a validation/status error.
  */
-SEQUEL_API sequel_status_t sequel_fingerprint_document(const sequel_syntax_document_t *syntax, const sequel_query_document_t *query, sequel_fingerprint_mode_t mode, char out[SEQUEL_FINGERPRINT_LENGTH]);
+SEQUEL_API sequel_status_t sequel_fingerprint_document(const sequel_syntax_document_t *syntax, const sequel_query_document_t *query, sequel_fingerprint_mode_t mode,
+                                                       char out[SEQUEL_FINGERPRINT_LENGTH]);
