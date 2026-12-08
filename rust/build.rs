@@ -127,6 +127,7 @@ fn main() {
             "third_party/utf8proc/utf8proc.c",
         ])
         .includes(["include", "third_party", "third_party/utf8proc"])
+        .define("SEQUEL_STATIC", "1")
         .define("UTF8PROC_STATIC", "1")
         .std("c11")
         .flag_if_supported("/utf-8")
