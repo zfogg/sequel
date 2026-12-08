@@ -8,6 +8,24 @@ root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--check", action="store_true")
 args = parser.parse_args()
+
+# Go module ZIPs omit Git submodules. Keep the cgo build's copy in sync with
+# the same utf8proc revision used by the native builds.
+utf8proc_source = root / "third_party/utf8proc"
+utf8proc_go = root / "go/utf8proc"
+for name in ("LICENSE.md", "utf8proc.c", "utf8proc.h", "utf8proc_data.c"):
+    source = utf8proc_source / name
+    if not source.is_file():
+        raise SystemExit("Initialize the third_party/utf8proc submodule before syncing the C engine")
+    data = source.read_bytes().replace(b"\r\n", b"\n")
+    target = utf8proc_go / name
+    if target.is_file() and target.read_bytes().replace(b"\r\n", b"\n") == data:
+        continue
+    if args.check:
+        raise SystemExit("Run uv run python scripts/sync_native.py after updating utf8proc")
+    utf8proc_go.mkdir(exist_ok=True)
+    target.write_bytes(data)
+
 digest = hashlib.sha256()
 sources = sorted(p for p in (root / "lib").rglob("*") if p.suffix in (".c", ".h")) + [
     root / "include/sequel.h",
@@ -70,7 +88,7 @@ data = (
     f"/* C engine SHA256: {digest.hexdigest()} */\n"
     '#include "../lib/engine.c"\n'
     '#include "../lib/util/utf8.c"\n'
-    '#include "../third_party/utf8proc/utf8proc.c"\n'
+    '#include "utf8proc/utf8proc.c"\n'
 )
 if target.read_text(encoding="utf-8") != data:
     if args.check:
