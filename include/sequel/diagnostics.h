@@ -10,6 +10,8 @@
 #include <sequel/query.h>
 #include <sequel/status.h>
 
+SEQUEL_EXTERN_C_BEGIN
+
 /** Stable diagnostic categories. */
 typedef enum {
   SEQUEL_DIAG_NONE,
@@ -189,4 +191,6 @@ SEQUEL_API sequel_status_t sequel_collect_syntax_diagnostics(const sequel_syntax
 
 /** Collect lexical, syntax, semantic, and policy diagnostics into one sorted list. */
 SEQUEL_API sequel_status_t sequel_collect_document_diagnostics(const sequel_lexed_document_t *lexed, const sequel_syntax_document_t *syntax, const sequel_query_document_t *query,
-                                                    sequel_diagnostic_list_t *diagnostics);
+                                                               sequel_diagnostic_list_t *diagnostics);
+
+SEQUEL_EXTERN_C_END
