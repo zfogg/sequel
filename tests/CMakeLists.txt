@@ -1,4 +1,4 @@
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
+find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
 add_executable(sequel-probe sql_probe.c)
 target_link_libraries(sequel-probe PRIVATE sequel::sequel)
 foreach(test IN ITEMS sql sql_sanitize sql_clickhouse sql_format migrated)
