@@ -3,9 +3,9 @@
 import importlib.util
 import struct
 import tempfile
+import tomllib
 import unittest
 import zipfile
-import tomllib
 from pathlib import Path
 from unittest.mock import patch
 
@@ -51,7 +51,11 @@ class ReleaseTests(unittest.TestCase):
                     paths.append(prefix / "wheels" / f"sequel-{TEST_RELEASE_VERSION}-{system}-{arch}.whl")
             paths.extend(
                 stage / "sources" / name
-                for name in (f"sequel-{TEST_RELEASE_VERSION}.crate", f"sequel-{TEST_RELEASE_VERSION}.tar.gz", f"sequel-bindings-{TEST_RELEASE_TAG}.zip")
+                for name in (
+                    f"sequel-{TEST_RELEASE_VERSION}.crate",
+                    f"sequel-{TEST_RELEASE_VERSION}.tar.gz",
+                    f"sequel-bindings-{TEST_RELEASE_TAG}.zip",
+                )
             )
             for path in paths:
                 path.parent.mkdir(parents=True, exist_ok=True)

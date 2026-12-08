@@ -18,7 +18,7 @@ setup(
                 "third_party/utf8proc/utf8proc.c",
             ],
             include_dirs=["include", "lib", "third_party/utf8proc"],
-            define_macros=[("UTF8PROC_STATIC", "1")],
+            define_macros=[("UTF8PROC_STATIC", "1"), ("SEQUEL_STATIC", "1")],
         )
     ]
 )

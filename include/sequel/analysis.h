@@ -168,7 +168,7 @@ SEQUEL_API void sequel_query_analysis_options_init(sequel_query_analysis_options
 
 /** Build an owned semantic analysis object from an immutable syntax document. */
 SEQUEL_API sequel_status_t sequel_analyze_document(const sequel_syntax_document_t *syntax, const sequel_query_document_t *query, const sequel_query_analysis_options_t *options,
-                                        const sequel_cancellation_t *cancellation, sequel_query_analysis_t **out);
+                                                   const sequel_cancellation_t *cancellation, sequel_query_analysis_t **out);
 
 /** Release a document analysis object. NULL is permitted. */
 SEQUEL_API void sequel_query_analysis_free(sequel_query_analysis_t *analysis);

@@ -104,7 +104,7 @@ SEQUEL_API sequel_status_t sequel_parse_sql(const sequel_source_view_t *source, 
  * depend on pointer identity for tokens or syntax nodes.
  */
 SEQUEL_API sequel_status_t sequel_reparse(const sequel_syntax_document_t *previous, const sequel_text_edit_t *edit, const sequel_parse_options_t *options, const sequel_cancellation_t *cancellation,
-                               sequel_syntax_document_t **out);
+                                          sequel_syntax_document_t **out);
 
 /** Compute the byte regions affected by an edit without reparsing. */
 SEQUEL_API sequel_status_t sequel_reparse_impact(size_t old_length, const sequel_text_edit_t *edit, sequel_reparse_impact_t *impact);
