@@ -77,8 +77,8 @@ def main() -> None:
                 f"-DCMAKE_C_COMPILER_TARGET={args.target}",
                 f"-DCMAKE_CXX_COMPILER_TARGET={args.target}",
             ]
-            if linkage == "static":
-                consumer_options += ["-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded"]
+        if args.os == "windows" and linkage == "static":
+            consumer_options += ["-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded"]
         run("cmake", "-S", "tests/cmake-consumer", "-B", str(consumer), *consumer_options, env=env)
         run("cmake", "--build", str(consumer), env=env)
         run("ctest", "--test-dir", str(consumer), "--output-on-failure", env=env)
