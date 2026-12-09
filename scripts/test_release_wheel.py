@@ -35,7 +35,7 @@ def main() -> None:
             check=True,
         )
         subprocess.run(
-            [str(python), "-m", "pytest", "--import-mode=importlib", "-q", str(ROOT / "python/tests")],
+            [str(python), "-m", "pytest", "--import-mode=importlib", "-v", str(ROOT / "python/tests")],
             cwd=temporary,
             check=True,
         )
