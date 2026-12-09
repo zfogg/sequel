@@ -30,7 +30,7 @@ jobs:
           submodules: recursive
       - uses: astral-sh/setup-uv@v6
         with:
-          python-version: '3.13'
+          python-version: '3.13.18'
           enable-cache: false
       - id: version
         shell: bash
@@ -89,7 +89,7 @@ jobs:
           'SEQUEL_CXX=cl.exe' >> $env:GITHUB_ENV
       - uses: actions/setup-python@v6
         with:
-          python-version: '3.13'
+          python-version: '3.13.18'
           # x64 reference-test dependencies can launch native Windows ARM EXEs.
           architecture: ${{ matrix.os == 'windows' && 'x64' || matrix.arch }}
       - uses: astral-sh/setup-uv@v6
@@ -125,7 +125,7 @@ jobs:
         if: matrix.os == 'windows' && matrix.arch == 'arm64'
         uses: actions/setup-python@v6
         with:
-          python-version: '3.13'
+          python-version: '3.13.18'
           architecture: arm64
       - name: Build native Python wheel
         run: python scripts/build_release_wheel.py
@@ -155,7 +155,7 @@ jobs:
           submodules: recursive
       - uses: astral-sh/setup-uv@v6
         with:
-          python-version: '3.13'
+          python-version: '3.13.18'
           enable-cache: false
       - uses: actions/setup-go@v5
         with:
