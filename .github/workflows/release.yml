@@ -44,6 +44,16 @@ jobs:
           fi
           python scripts/package_release.py validate --tag "$tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+  native-archives:
+    needs: validate
+    permissions:
+      contents: write
+    uses: zfogg/cxx-github-release-action/.github/workflows/release.yml@f7071bde42229b99bdd530f7a30842f1fba9af57
+    with:
+      build_script: scripts/release-ci.sh
+      release_tag: ${{ needs.validate.outputs.tag }}
+      artifact_prefix: release-native
+      publish: false
   native:
     needs: validate
     runs-on: ${{ matrix.runner }}
@@ -111,8 +121,6 @@ jobs:
       - run: uv pip install --system -r tests/requirements-format.txt
       - name: Test bundled Rust engine and C ABI
         run: cargo test --locked --features abi-check --target ${{ matrix.target }}
-      - name: Build and consume release archives
-        run: python scripts/release_native.py --tag ${{ needs.validate.outputs.tag }} --os ${{ matrix.os }} --arch ${{ matrix.arch }} --target ${{ matrix.target }}
       - name: Select native ARM64 Python for its wheel
         if: matrix.os == 'windows' && matrix.arch == 'arm64'
         uses: actions/setup-python@v6
@@ -136,7 +144,6 @@ jobs:
         with:
           name: release-${{ matrix.os }}-${{ matrix.arch }}
           path: |
-            dist/release/*.zip
             dist/wheels/*.whl
           if-no-files-found: error
   sources:
@@ -176,7 +183,7 @@ jobs:
           path: dist/release/*
           if-no-files-found: error
   publish:
-    needs: [validate, native, sources]
+    needs: [validate, native-archives, native, sources]
     if: (github.event_name == 'push' && github.ref_type == 'tag') ||
       (github.event_name == 'workflow_dispatch' && inputs.publish)
     runs-on: ubuntu-latest
