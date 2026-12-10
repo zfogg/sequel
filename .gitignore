@@ -15,3 +15,6 @@ __pycache__/
 *.dylib
 build.log
 trace.txt
+/build_system/
+/go/testdata/fuzz/FuzzFormatSQL/
+/go/testdata/fuzz/FuzzSummary/
