@@ -1,15 +1,12 @@
 cmake_minimum_required(VERSION 3.24)
-option(SEQUEL_PREFER_CLANG "Prefer clang/clang++ when no compiler was selected" OFF)
-if(SEQUEL_PREFER_CLANG AND NOT DEFINED CMAKE_C_COMPILER AND NOT CMAKE_GENERATOR MATCHES "Visual Studio")
-  find_program(SEQUEL_CLANG clang)
-  find_program(SEQUEL_CLANGXX clang++)
-  if(SEQUEL_CLANG AND SEQUEL_CLANGXX)
-    set(CMAKE_C_COMPILER "${SEQUEL_CLANG}" CACHE FILEPATH "C compiler")
-    set(CMAKE_CXX_COMPILER "${SEQUEL_CLANGXX}" CACHE FILEPATH "C++ compiler")
-  endif()
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+  include("${CMAKE_CURRENT_SOURCE_DIR}/deps/cmake-utils/build_system/Multiple.cmake")
+  cmake_utils_select_build_system()
 endif()
-project(sequel VERSION 0.2.5 LANGUAGES C CXX)
+
+project(sequel VERSION 0.5.0 LANGUAGES C CXX)
 include(${CMAKE_CURRENT_SOURCE_DIR}/deps/cmake-utils/CacheLauncher.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/deps/cmake-utils/CxxApi.cmake)
 cmake_utils_configure_cache_launcher()
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -151,6 +148,7 @@ target_sources(sequel PRIVATE
   lib/summary/repair.c
   lib/analysis/statements.c)
 add_library(sequel::sequel ALIAS sequel)
+target_compile_definitions(sequel PRIVATE "$<$<CONFIG:Debug>:DEBUG_MEMORY>")
 target_sources(sequel PRIVATE
   lib/access.c
   lib/visit/query.c
@@ -163,7 +161,19 @@ target_include_directories(sequel PUBLIC
   $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 target_link_libraries(sequel PRIVATE ${SEQUEL_UTF8PROC_TARGET})
 set_target_properties(sequel PROPERTIES POSITION_INDEPENDENT_CODE ON
-  WINDOWS_EXPORT_ALL_SYMBOLS ON VERSION ${PROJECT_VERSION} SOVERSION 0)
+  VERSION ${PROJECT_VERSION} SOVERSION 0)
+
+cmake_utils_set_explicit_api(sequel)
+get_target_property(_api_type sequel TYPE)
+if(_api_type STREQUAL "SHARED_LIBRARY")
+  target_compile_definitions(sequel PRIVATE SEQUEL_BUILDING_DLL)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_options(sequel PRIVATE "LINKER:--exclude-libs,ALL")
+  endif()
+else()
+  target_compile_definitions(sequel PUBLIC SEQUEL_STATIC)
+endif()
+
 
 option(SEQUEL_BUILD_CXX "Build the C++2d facade" ON)
 if(SEQUEL_BUILD_CXX)
@@ -183,6 +193,7 @@ if(SEQUEL_BUILD_CXX)
   endif()
   add_library(sequel_cxx cpp/sequel.cpp)
   add_library(sequel::cxx ALIAS sequel_cxx)
+  target_compile_definitions(sequel_cxx PRIVATE "$<$<CONFIG:Debug>:DEBUG_MEMORY>")
   target_compile_options(sequel_cxx PUBLIC "$<$<COMPILE_LANGUAGE:CXX>:${SEQUEL_CXX_DRAFT_FLAG}>")
   target_include_directories(sequel_cxx PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/cpp/include>
@@ -195,11 +206,28 @@ if(SEQUEL_BUILD_CXX)
       target_link_options(sequel_cxx INTERFACE -stdlib=libc++)
     endif()
   endif()
-  set_target_properties(sequel_cxx PROPERTIES POSITION_INDEPENDENT_CODE ON WINDOWS_EXPORT_ALL_SYMBOLS ON EXPORT_NAME cxx)
+  set_target_properties(sequel_cxx PROPERTIES POSITION_INDEPENDENT_CODE ON EXPORT_NAME cxx)
+
+cmake_utils_set_explicit_api(sequel_cxx)
+get_target_property(_api_type sequel_cxx TYPE)
+if(_api_type STREQUAL "SHARED_LIBRARY")
+  target_compile_definitions(sequel_cxx PRIVATE SEQUEL_CXX_BUILDING_DLL)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_options(sequel_cxx PRIVATE "LINKER:--exclude-libs,ALL")
+  endif()
+else()
+  target_compile_definitions(sequel_cxx PUBLIC SEQUEL_CXX_STATIC)
+endif()
+
 endif()
 if(SEQUEL_BUILD_CLI)
   add_executable(sequel-cli src/main.c src/embedded.c src/diagnostics.c src/interactive.c)
   target_link_libraries(sequel-cli PRIVATE sequel::sequel)
+  if(BUILD_SHARED_LIBS)
+    # The CLI validates embedded SQL input before passing it to the library.
+    target_sources(sequel-cli PRIVATE lib/util/utf8.c)
+    target_link_libraries(sequel-cli PRIVATE ${SEQUEL_UTF8PROC_TARGET})
+  endif()
   set_target_properties(sequel-cli PROPERTIES OUTPUT_NAME sequel)
   if(WIN32)
     target_link_libraries(sequel-cli PRIVATE shell32)

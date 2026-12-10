@@ -2,6 +2,7 @@
  * @brief Stable single-diagnostic and layered diagnostic collection APIs.
  */
 #pragma once
+#include <sequel/api.h>
 
 #include <stddef.h>
 
@@ -78,7 +79,7 @@ typedef struct sequel_diagnostic {
  * @brief Diagnostic code name.
  * @param code Argument supplied by the caller.
  */
-const char *sequel_diagnostic_code_name(sequel_diagnostic_code_t code);
+SEQUEL_API const char *sequel_diagnostic_code_name(sequel_diagnostic_code_t code);
 /**
  * @brief Diagnose.
  * @param sql Argument supplied by the caller.
@@ -86,7 +87,7 @@ const char *sequel_diagnostic_code_name(sequel_diagnostic_code_t code);
  * @param diagnostic Argument supplied by the caller.
  * @return Status describing success or failure.
  */
-sequel_status_t sequel_diagnose(const char *sql, sequel_dialect_t dialect, sequel_diagnostic_t *diagnostic);
+SEQUEL_API sequel_status_t sequel_diagnose(const char *sql, sequel_dialect_t dialect, sequel_diagnostic_t *diagnostic);
 /**
  * @brief Diagnose n.
  * @param sql Argument supplied by the caller.
@@ -95,19 +96,19 @@ sequel_status_t sequel_diagnose(const char *sql, sequel_dialect_t dialect, seque
  * @param diagnostic Argument supplied by the caller.
  * @return Status describing success or failure.
  */
-sequel_status_t sequel_diagnose_n(const char *sql, size_t length, sequel_dialect_t dialect, sequel_diagnostic_t *diagnostic);
+SEQUEL_API sequel_status_t sequel_diagnose_n(const char *sql, size_t length, sequel_dialect_t dialect, sequel_diagnostic_t *diagnostic);
 
 /**
  * @brief Diagnostic catalog count.
  */
-size_t sequel_diagnostic_catalog_count(void);
+SEQUEL_API size_t sequel_diagnostic_catalog_count(void);
 /**
  * @brief Diagnostic catalog get.
  * @param index Argument supplied by the caller.
  * @param out Argument supplied by the caller.
  * @return Status describing success or failure.
  */
-sequel_status_t sequel_diagnostic_catalog_get(size_t index, sequel_diagnostic_t *out);
+SEQUEL_API sequel_status_t sequel_diagnostic_catalog_get(size_t index, sequel_diagnostic_t *out);
 /**
  * @brief Diagnostic canonicalize.
  * @param version Argument supplied by the caller.
@@ -116,7 +117,7 @@ sequel_status_t sequel_diagnostic_catalog_get(size_t index, sequel_diagnostic_t 
  * @param out Argument supplied by the caller.
  * @return Status describing success or failure.
  */
-sequel_status_t sequel_diagnostic_canonicalize(unsigned version, size_t source_length, const sequel_diagnostic_t *input, sequel_diagnostic_t *out);
+SEQUEL_API sequel_status_t sequel_diagnostic_canonicalize(unsigned version, size_t source_length, const sequel_diagnostic_t *input, sequel_diagnostic_t *out);
 
 /** Layer that produced a structured diagnostic. */
 typedef enum {
@@ -154,38 +155,38 @@ typedef struct {
 } sequel_diagnostic_list_t;
 
 /** Project one structured record into the fixed diagnostic representation. */
-sequel_status_t sequel_diagnostic_project(const char *source, size_t source_length, const sequel_diagnostic_record_t *record, sequel_diagnostic_t *out);
+SEQUEL_API sequel_status_t sequel_diagnostic_project(const char *source, size_t source_length, const sequel_diagnostic_record_t *record, sequel_diagnostic_t *out);
 
 /**
  * @brief Diagnostic list free.
  * @param diagnostics Argument supplied by the caller.
  */
-void sequel_diagnostic_list_free(sequel_diagnostic_list_t *diagnostics);
+SEQUEL_API void sequel_diagnostic_list_free(sequel_diagnostic_list_t *diagnostics);
 
 /** Append one record, growing the owned list; returns false on overflow or allocation failure. */
-bool sequel_diagnostic_list_append(sequel_diagnostic_list_t *diagnostics, sequel_diagnostic_record_t record);
+SEQUEL_API bool sequel_diagnostic_list_append(sequel_diagnostic_list_t *diagnostics, sequel_diagnostic_record_t record);
 
 /** Sort records by source range, then layer and diagnostic code. */
-void sequel_diagnostic_list_sort(sequel_diagnostic_list_t *diagnostics);
+SEQUEL_API void sequel_diagnostic_list_sort(sequel_diagnostic_list_t *diagnostics);
 
 /** Collect recoverable lexical-token diagnostics from a lossless token document. */
-sequel_status_t sequel_collect_lexical_diagnostics(const sequel_lexed_document_t *lexed, sequel_diagnostic_list_t *diagnostics);
+SEQUEL_API sequel_status_t sequel_collect_lexical_diagnostics(const sequel_lexed_document_t *lexed, sequel_diagnostic_list_t *diagnostics);
 
 /** Collect semantic and policy diagnostics from the normalized query model. */
-sequel_status_t sequel_collect_query_diagnostics(const sequel_query_document_t *query, sequel_diagnostic_list_t *diagnostics);
+SEQUEL_API sequel_status_t sequel_collect_query_diagnostics(const sequel_query_document_t *query, sequel_diagnostic_list_t *diagnostics);
 
 /** Collect only semantic diagnostics from the normalized query model. */
-sequel_status_t sequel_collect_semantic_diagnostics(const sequel_query_document_t *query, sequel_diagnostic_list_t *diagnostics);
+SEQUEL_API sequel_status_t sequel_collect_semantic_diagnostics(const sequel_query_document_t *query, sequel_diagnostic_list_t *diagnostics);
 
 /** Collect only policy diagnostics from the normalized query model. */
-sequel_status_t sequel_collect_policy_diagnostics(const sequel_query_document_t *query, sequel_diagnostic_list_t *diagnostics);
+SEQUEL_API sequel_status_t sequel_collect_policy_diagnostics(const sequel_query_document_t *query, sequel_diagnostic_list_t *diagnostics);
 
 /** Collect dialect portability diagnostics for a syntax document. */
-sequel_status_t sequel_collect_portability_diagnostics(const sequel_syntax_document_t *syntax, sequel_dialect_t target, sequel_diagnostic_list_t *diagnostics);
+SEQUEL_API sequel_status_t sequel_collect_portability_diagnostics(const sequel_syntax_document_t *syntax, sequel_dialect_t target, sequel_diagnostic_list_t *diagnostics);
 
 /** Collect every recoverable syntax issue from a parsed document. */
-sequel_status_t sequel_collect_syntax_diagnostics(const sequel_syntax_document_t *syntax, sequel_diagnostic_list_t *diagnostics);
+SEQUEL_API sequel_status_t sequel_collect_syntax_diagnostics(const sequel_syntax_document_t *syntax, sequel_diagnostic_list_t *diagnostics);
 
 /** Collect lexical, syntax, semantic, and policy diagnostics into one sorted list. */
-sequel_status_t sequel_collect_document_diagnostics(const sequel_lexed_document_t *lexed, const sequel_syntax_document_t *syntax, const sequel_query_document_t *query,
-                                                    sequel_diagnostic_list_t *diagnostics);
+SEQUEL_API sequel_status_t sequel_collect_document_diagnostics(const sequel_lexed_document_t *lexed, const sequel_syntax_document_t *syntax, const sequel_query_document_t *query,
+                                                               sequel_diagnostic_list_t *diagnostics);

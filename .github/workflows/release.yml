@@ -44,6 +44,16 @@ jobs:
           fi
           python scripts/package_release.py validate --tag "$tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+  native-archives:
+    needs: validate
+    permissions:
+      contents: write
+    uses: zfogg/cxx-github-release-action/.github/workflows/release.yml@8bff01f2ce15f3c4c8301b920b5f40614def7d5b
+    with:
+      build_script: scripts/release-ci.sh
+      release_tag: ${{ needs.validate.outputs.tag }}
+      artifact_prefix: release-native
+      publish: false
   native:
     needs: validate
     concurrency:
@@ -58,7 +68,7 @@ jobs:
           - {runner: ubuntu-24.04-arm, os: linux, arch: arm64, target: aarch64-unknown-linux-gnu, wheel_arch: aarch64}
           - {runner: macos-26-intel, os: macos, arch: x64, target: x86_64-apple-darwin}
           - {runner: macos-26, os: macos, arch: arm64, target: aarch64-apple-darwin}
-          - {runner: windows-2025, os: windows, arch: x64, target: x86_64-pc-windows-msvc, msvc: amd64}
+          - {runner: windows-2022, os: windows, arch: x64, target: x86_64-pc-windows-msvc, msvc: amd64}
           - {runner: windows-11-arm, os: windows, arch: arm64, target: aarch64-pc-windows-msvc, msvc: amd64_arm64}
     env:
       MACOSX_DEPLOYMENT_TARGET: '14.0'
@@ -88,6 +98,13 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: false
+      - name: Select the verified Windows x64 Python patch release
+        if: matrix.os == 'windows' && matrix.arch == 'x64'
+        shell: pwsh
+        run: |
+          uv python install 3.13.18
+          $python = uv python find 3.13.18
+          (Split-Path $python) | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -114,8 +131,6 @@ jobs:
       - run: uv pip install --system -r tests/requirements-format.txt
       - name: Test bundled Rust engine and C ABI
         run: cargo test --locked --features abi-check --target ${{ matrix.target }}
-      - name: Build and consume release archives
-        run: python scripts/release_native.py --tag ${{ needs.validate.outputs.tag }} --os ${{ matrix.os }} --arch ${{ matrix.arch }} --target ${{ matrix.target }}
       - name: Select native ARM64 Python for its wheel
         if: matrix.os == 'windows' && matrix.arch == 'arm64'
         uses: actions/setup-python@v6
@@ -139,7 +154,6 @@ jobs:
         with:
           name: release-${{ matrix.os }}-${{ matrix.arch }}
           path: |
-            dist/release/*.zip
             dist/wheels/*.whl
           if-no-files-found: error
   sources:
@@ -182,7 +196,7 @@ jobs:
           path: dist/release/*
           if-no-files-found: error
   publish:
-    needs: [validate, native, sources]
+    needs: [validate, native-archives, native, sources]
     concurrency:
       group: release-publish-${{ github.repository }}-${{ needs.validate.outputs.tag }}
       cancel-in-progress: false

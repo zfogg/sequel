@@ -1,7 +1,7 @@
 package sequel
 
 /*
-#cgo CFLAGS: -I${SRCDIR}/../include -I${SRCDIR}/../third_party -I${SRCDIR}/../third_party/utf8proc
+#cgo CFLAGS: -I${SRCDIR}/../include -I${SRCDIR}/../third_party -I${SRCDIR}/utf8proc
 #include <stdlib.h>
 #include <stdint.h>
 #include <sequel.h>

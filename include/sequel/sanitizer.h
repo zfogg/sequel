@@ -2,6 +2,7 @@
  * @brief Token-based comment and literal sanitization.
  */
 #pragma once
+#include <sequel/api.h>
 
 #include <stdbool.h>
 
@@ -17,4 +18,4 @@ enum { SEQUEL_SANITIZE_REMOVE_COMMENTS = 1u << 0, SEQUEL_SANITIZE_REPLACE_LITERA
  * @param[out] out Caller-owned result receiving allocated text.
  * @return @ref SEQUEL_STATUS_OK on success.
  */
-sequel_status_t sequel_sanitize_tokens(const sequel_lexed_document_t *lexed, unsigned flags, sequel_text_result_t *out);
+SEQUEL_API sequel_status_t sequel_sanitize_tokens(const sequel_lexed_document_t *lexed, unsigned flags, sequel_text_result_t *out);

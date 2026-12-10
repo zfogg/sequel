@@ -544,3 +544,16 @@ func TestAnalysisDialectKeywordCase(t *testing.T) {
 		}
 	}
 }
+
+func TestAnalyzePostgresMultiStatementNestedComment(t *testing.T) {
+	const query = "SELECT 1; /* outer /* inner */ private_comment */ SELECT 2"
+	const want = "SELECT ?; SELECT ?"
+	got := Analyze(query, AnalysisOptions{Dialect: DialectPostgreSQL})
+	if got.Summary != want {
+		t.Fatalf("Analyze summary = %q, want %q", got.Summary, want)
+	}
+	summary, _, _, _, ok := Inspect(query, SanitizeOptions{Dialect: DialectPostgreSQL})
+	if !ok || summary != want {
+		t.Fatalf("Inspect summary = %q, ok = %v, want %q", summary, ok, want)
+	}
+}

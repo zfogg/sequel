@@ -4,6 +4,7 @@
 extern "C" {
 #endif
 #include <sequel.h>
+#include <sequel/api.h>
 #include <sequel/analysis.h>
 #include <sequel/query.h>
 #ifdef __cplusplus
@@ -38,21 +39,21 @@ enum class dialect : unsigned {
   clickhouse = SEQUEL_CLICKHOUSE,
 };
 
-struct diagnostic {
+struct SEQUEL_CXX_API diagnostic {
   sequel_diagnostic_t native{};
 
   [[nodiscard]] std::string code_name() const;
   [[nodiscard]] std::string message() const;
 };
 
-struct error {
+struct SEQUEL_CXX_API error {
   status code;
   std::optional<diagnostic> detail;
 
   [[nodiscard]] std::string message() const;
 };
 
-class document {
+class SEQUEL_CXX_API document {
 public:
   document() = default;
   ~document();
@@ -71,12 +72,12 @@ public:
   [[nodiscard]] const sequel_query_document_t *query() const noexcept { return query_; }
 
 private:
-  friend std::expected<document, error> parse(std::string_view, dialect);
+  friend SEQUEL_CXX_API std::expected<document, error> parse(std::string_view, dialect);
   sequel_syntax_document_t *syntax_ = nullptr;
   sequel_query_document_t *query_ = nullptr;
 };
 
-class metadata {
+class SEQUEL_CXX_API metadata {
 public:
   metadata() = default;
   ~metadata();
@@ -96,7 +97,7 @@ public:
   [[nodiscard]] std::size_t statement_count() const noexcept { return statement_count_; }
 
 private:
-  friend std::expected<metadata, error> metadata_for(std::string_view, sequel_metadata_options_t);
+  friend SEQUEL_CXX_API std::expected<metadata, error> metadata_for(std::string_view, sequel_metadata_options_t);
   sequel_metadata_t native_{};
   std::string_view text_;
   std::string_view summary_;
@@ -120,7 +121,7 @@ struct analysis_options {
   bool include_lints = false;
 };
 
-class analysis {
+class SEQUEL_CXX_API analysis {
 public:
   analysis() = default;
   ~analysis();
@@ -148,12 +149,12 @@ public:
   [[nodiscard]] const sequel_analysis_t &native() const noexcept { return native_; }
 
 private:
-  friend std::expected<analysis, error> analyze(std::string_view, analysis_options);
+  friend SEQUEL_CXX_API std::expected<analysis, error> analyze(std::string_view, analysis_options);
   sequel_analysis_t native_{};
   std::string_view status_, omission_reason_, text_, summary_, formatted_, operation_, fingerprint_;
 };
 
-class query_analysis {
+class SEQUEL_CXX_API query_analysis {
 public:
   query_analysis() = default;
   ~query_analysis();
@@ -186,27 +187,25 @@ public:
   [[nodiscard]] std::size_t predicate_count() const noexcept;
 
 private:
-  friend std::expected<query_analysis, error> analyze_query(std::string_view, analysis_options);
+  friend SEQUEL_CXX_API std::expected<query_analysis, error> analyze_query(std::string_view, analysis_options);
   sequel_syntax_document_t *syntax_ = nullptr;
   sequel_query_document_t *query_ = nullptr;
   sequel_query_analysis_t *analysis_ = nullptr;
   std::string summary_, sanitized_, formatted_, fingerprint_, operation_;
 };
 
-[[nodiscard]] std::expected<metadata, error> metadata_for(std::string_view sql, sequel_metadata_options_t options = {});
+[[nodiscard]] SEQUEL_CXX_API std::expected<metadata, error> metadata_for(std::string_view sql, sequel_metadata_options_t options = {});
 
-[[nodiscard]] std::expected<document, error> parse(std::string_view sql, dialect dialect_value = dialect::generic);
+[[nodiscard]] SEQUEL_CXX_API std::expected<document, error> parse(std::string_view sql, dialect dialect_value = dialect::generic);
 
-[[nodiscard]] std::expected<analysis, error> analyze(std::string_view sql, analysis_options options = {});
+[[nodiscard]] SEQUEL_CXX_API std::expected<analysis, error> analyze(std::string_view sql, analysis_options options = {});
 
-[[nodiscard]] std::expected<query_analysis, error> analyze_query(std::string_view sql, analysis_options options = {});
+[[nodiscard]] SEQUEL_CXX_API std::expected<query_analysis, error> analyze_query(std::string_view sql, analysis_options options = {});
 
-[[nodiscard]] std::expected<std::string, error> sanitize(std::string_view sql, dialect dialect_value = dialect::generic,
-                                                         bool collapse_in_lists = false, std::size_t limit = 0);
+[[nodiscard]] SEQUEL_CXX_API std::expected<std::string, error> sanitize(std::string_view sql, dialect dialect_value = dialect::generic, bool collapse_in_lists = false, std::size_t limit = 0);
 
-[[nodiscard]] std::expected<std::string, error> format(std::string_view sql, dialect dialect_value = dialect::generic);
+[[nodiscard]] SEQUEL_CXX_API std::expected<std::string, error> format(std::string_view sql, dialect dialect_value = dialect::generic);
 
-[[nodiscard]] std::expected<std::string, error> fingerprint(std::string_view sql,
-                                                            dialect dialect_value = dialect::generic);
+[[nodiscard]] SEQUEL_CXX_API std::expected<std::string, error> fingerprint(std::string_view sql, dialect dialect_value = dialect::generic);
 
 } // namespace sequel

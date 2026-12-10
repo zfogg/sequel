@@ -2,6 +2,7 @@
  * @brief Owned/borrowed source storage, ranges, and UTF-8 locations.
  */
 #pragma once
+#include <sequel/api.h>
 
 #include <stddef.h>
 
@@ -54,28 +55,28 @@ typedef struct {
  * @param out Argument supplied by the caller.
  * @return Status describing success or failure.
  */
-sequel_status_t sequel_source_create(const sequel_source_view_t *view, const sequel_source_options_t *options, sequel_source_t **out);
+SEQUEL_API sequel_status_t sequel_source_create(const sequel_source_view_t *view, const sequel_source_options_t *options, sequel_source_t **out);
 /**
  * @brief Source free.
  * @param source Argument supplied by the caller.
  */
-void sequel_source_free(sequel_source_t *source);
+SEQUEL_API void sequel_source_free(sequel_source_t *source);
 /**
  * @brief Source view.
  * @param source Argument supplied by the caller.
  */
-sequel_source_view_t sequel_source_view(const sequel_source_t *source);
+SEQUEL_API sequel_source_view_t sequel_source_view(const sequel_source_t *source);
 /**
  * @brief Source dialect.
  * @param source Argument supplied by the caller.
  */
-sequel_dialect_t sequel_source_dialect(const sequel_source_t *source);
+SEQUEL_API sequel_dialect_t sequel_source_dialect(const sequel_source_t *source);
 
 /** Return whether a range is ordered and contained in a source of length. */
-int sequel_source_range_valid(sequel_source_range_t range, size_t source_length);
+SEQUEL_API int sequel_source_range_valid(sequel_source_range_t range, size_t source_length);
 
 /** Return whether inner is contained by outer. */
-int sequel_source_range_contains(sequel_source_range_t outer, sequel_source_range_t inner);
+SEQUEL_API int sequel_source_range_contains(sequel_source_range_t outer, sequel_source_range_t inner);
 
 /**
  * @brief Source view position.
@@ -84,7 +85,7 @@ int sequel_source_range_contains(sequel_source_range_t outer, sequel_source_rang
  * @param position Argument supplied by the caller.
  * @return Status describing success or failure.
  */
-sequel_status_t sequel_source_view_position(const sequel_source_view_t *source, size_t byte_offset, sequel_position_t *position);
+SEQUEL_API sequel_status_t sequel_source_view_position(const sequel_source_view_t *source, size_t byte_offset, sequel_position_t *position);
 /**
  * @brief Source view range position.
  * @param source Argument supplied by the caller.
@@ -92,12 +93,12 @@ sequel_status_t sequel_source_view_position(const sequel_source_view_t *source, 
  * @param location Argument supplied by the caller.
  * @return Status describing success or failure.
  */
-sequel_status_t sequel_source_view_range_position(const sequel_source_view_t *source, sequel_source_range_t range, sequel_location_t *location);
+SEQUEL_API sequel_status_t sequel_source_view_range_position(const sequel_source_view_t *source, sequel_source_range_t range, sequel_location_t *location);
 
 /** Convert a byte offset using an owned source object. */
-sequel_status_t sequel_source_position(const sequel_source_t *source, size_t byte_offset, sequel_position_t *position);
+SEQUEL_API sequel_status_t sequel_source_position(const sequel_source_t *source, size_t byte_offset, sequel_position_t *position);
 
 /** Convert a byte range using an owned source object. */
-sequel_status_t sequel_source_range_position(const sequel_source_t *source, sequel_source_range_t range, sequel_location_t *location);
+SEQUEL_API sequel_status_t sequel_source_range_position(const sequel_source_t *source, sequel_source_range_t range, sequel_location_t *location);
 
 SEQUEL_EXTERN_C_END

@@ -183,7 +183,7 @@ static int sequel_summary_render_redacted_multi(char **text, size_t *length, siz
                                                 const sequel_summary_options_t *settings, sequel_source_view_t source, size_t statement_count, const sequel_statement_info_t *statements) {
   if (statement_count <= 1 || !settings->redact_literals)
     return 0;
-  if (strstr(source.data, "--") || strstr(source.data, "/*")) {
+  if (sequel_query_dialect(query) == SEQUEL_DUCKDB && (strstr(source.data, "--") || strstr(source.data, "/*"))) {
     size_t duckdb_length = 0;
     char *duckdb_summary = sequel_summary_duckdb_multi_source(source, &duckdb_length);
     if (!duckdb_summary)

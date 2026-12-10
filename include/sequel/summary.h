@@ -2,6 +2,7 @@
  * @brief Deterministic summaries generated from normalized query data.
  */
 #pragma once
+#include <sequel/api.h>
 
 #include <stdbool.h>
 
@@ -22,7 +23,7 @@ typedef struct {
 } sequel_summary_options_t;
 
 /** @brief Initializes summary options with the default compact policy. */
-void sequel_summary_options_init(sequel_summary_options_t *options);
+SEQUEL_API void sequel_summary_options_init(sequel_summary_options_t *options);
 
 /**
  * @brief Renders a deterministic summary of a normalized query.
@@ -31,4 +32,4 @@ void sequel_summary_options_init(sequel_summary_options_t *options);
  * @param[out] out Caller-owned text result.
  * @return @ref SEQUEL_STATUS_OK on success.
  */
-sequel_status_t sequel_summarize_query(const sequel_query_document_t *query, const sequel_summary_options_t *options, sequel_text_result_t *out);
+SEQUEL_API sequel_status_t sequel_summarize_query(const sequel_query_document_t *query, const sequel_summary_options_t *options, sequel_text_result_t *out);
