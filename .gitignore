@@ -16,5 +16,6 @@ __pycache__/
 build.log
 trace.txt
 /build_system/
+build*/
 /go/testdata/fuzz/FuzzFormatSQL/
 /go/testdata/fuzz/FuzzSummary/
