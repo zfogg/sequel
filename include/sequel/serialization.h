@@ -8,6 +8,9 @@
 
 #include <sequel/query.h>
 #include <sequel/diagnostics.h>
+#include <sequel/status.h>
+
+SEQUEL_EXTERN_C_BEGIN
 
 typedef struct {
   unsigned major;
@@ -56,3 +59,5 @@ SEQUEL_API const sequel_query_document_t *sequel_document_bundle_query(const seq
 
 /** @brief Returns diagnostics retained by the bundle. */
 SEQUEL_API const sequel_diagnostic_list_t *sequel_document_bundle_diagnostics(const sequel_document_bundle_t *bundle);
+
+SEQUEL_EXTERN_C_END
