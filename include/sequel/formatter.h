@@ -10,6 +10,8 @@
 #include <sequel/parser.h>
 #include <sequel/status.h>
 
+SEQUEL_EXTERN_C_BEGIN
+
 /** @brief Selects the formatter's preservation and recovery strategy. */
 typedef enum { SEQUEL_FORMAT_LEXICAL = 0, SEQUEL_FORMAT_SYNTAX_AWARE, SEQUEL_FORMAT_RECOVERED } sequel_format_mode_t;
 
@@ -40,3 +42,5 @@ SEQUEL_API sequel_status_t sequel_format_tokens(const sequel_lexed_document_t *l
 
 /** @brief Formats a recovered syntax document. */
 SEQUEL_API sequel_status_t sequel_format_syntax(const sequel_syntax_document_t *syntax, const sequel_format_options_t *options, sequel_text_result_t *out);
+
+SEQUEL_EXTERN_C_END

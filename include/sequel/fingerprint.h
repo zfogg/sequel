@@ -8,6 +8,8 @@
 #include <sequel/query.h>
 #include <sequel/status.h>
 
+SEQUEL_EXTERN_C_BEGIN
+
 /** @brief Required hexadecimal fingerprint buffer length, including the terminator. */
 enum { SEQUEL_FINGERPRINT_LENGTH = 65 };
 
@@ -24,3 +26,5 @@ typedef enum { SEQUEL_FINGERPRINT_TOKENS = 0, SEQUEL_FINGERPRINT_SYNTAX, SEQUEL_
  */
 SEQUEL_API sequel_status_t sequel_fingerprint_document(const sequel_syntax_document_t *syntax, const sequel_query_document_t *query, sequel_fingerprint_mode_t mode,
                                                        char out[SEQUEL_FINGERPRINT_LENGTH]);
+
+SEQUEL_EXTERN_C_END
