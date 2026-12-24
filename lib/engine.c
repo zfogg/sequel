@@ -47,46 +47,6 @@ static bool has_clickhouse_payload(sequel_source_view_t source, const sequel_tok
   return false;
 }
 
-static sequel_status_t expand_deep_parentheses(sequel_text_result_t *result) {
-  size_t depth = 0, maximum = 0;
-  for (size_t i = 0; i < result->length; ++i) {
-    if (result->data[i] == '(')
-      maximum = ++depth > maximum ? depth : maximum;
-    else if (result->data[i] == ')' && depth)
-      --depth;
-  }
-  if (maximum <= 16)
-    return SEQUEL_OK;
-  if (maximum > SIZE_MAX / maximum || maximum * maximum > (SIZE_MAX - result->length - 1 - maximum * 2) / 8)
-    return SEQUEL_ERR_OVERFLOW;
-  size_t capacity = result->length + maximum * maximum * 8 + maximum * 2 + 1;
-  char *expanded = malloc(capacity);
-  if (!expanded)
-    return SEQUEL_ERR_NOMEM;
-  size_t length = 0;
-  depth = 0;
-  for (size_t i = 0; i < result->length; ++i) {
-    char character = result->data[i];
-    if (character == '(') {
-      expanded[length++] = '\n';
-      ++depth;
-      for (size_t spaces = 0; spaces < depth * 8; ++spaces)
-        expanded[length++] = ' ';
-    } else if (character == ')') {
-      expanded[length++] = '\n';
-      if (depth)
-        --depth;
-      for (size_t spaces = 0; spaces < depth * 8; ++spaces)
-        expanded[length++] = ' ';
-    }
-    expanded[length++] = character;
-  }
-  expanded[length] = 0;
-  sequel_text_result_free(result);
-  *result = (sequel_text_result_t){expanded, length, capacity, SEQUEL_FORMAT_SYNTAX_AWARE};
-  return SEQUEL_OK;
-}
-
 sequel_status_t sequel_format(const char *sql, sequel_dialect_t dialect, char *out, size_t capacity, size_t *length) {
   if (out && capacity)
     *out = 0;
@@ -191,12 +151,6 @@ sequel_status_t sequel_format(const char *sql, sequel_dialect_t dialect, char *o
   sequel_lexed_document_free(lexed);
   if (status != SEQUEL_OK)
     return status;
-  status = expand_deep_parentheses(&result);
-  if (status != SEQUEL_OK) {
-    sequel_text_result_free(&result);
-    return status;
-  }
-
   *length = result.length;
   if (out) {
     if (capacity <= result.length) {

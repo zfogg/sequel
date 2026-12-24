@@ -192,6 +192,19 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
   sequel_token_kind_t previous = SEQUEL_TOKEN_EOF;
   const sequel_token_t *previous_token = NULL;
   uint32_t clause = 0;
+  /* Expand only structural parentheses. Raw bytes may belong to comments,
+   * quoted values or bind parameters. */
+  bool expand_groups = false;
+  for (size_t i = 0, depth = 0; i < token_count; ++i) {
+    if (!sequel_token_has_range(&tokens[i], source.length))
+      goto invalid;
+    if (sequel_formatter_is_open_paren(source, &tokens[i]) && ++depth > 16) {
+      expand_groups = true;
+      break;
+    }
+    if (depth && sequel_formatter_is_close_paren(source, &tokens[i]))
+      --depth;
+  }
   size_t paren_depth = 0;
   size_t bracket_depth = 0;
   size_t brace_depth = 0;
@@ -399,6 +412,9 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
         !(follows_closed_cte && previous == SEQUEL_TOKEN_PUNCTUATION && data[length - 1] == ','))
       if (adjacent_string_newline ? !sequel_format_append_text(&data, &length, &capacity, "\n", 1) : !sequel_format_append_space(&data, &length, &capacity))
         goto no_memory;
+    if (expand_groups && (sequel_formatter_is_open_paren(source, token) || sequel_formatter_is_close_paren(source, token)) &&
+        !sequel_format_append_line_start(&data, &length, &capacity, paren_depth * 4))
+      goto no_memory;
     if (!sequel_format_append_text(&data, &length, &capacity, text, text_length))
       goto no_memory;
     if (punctuation && text_length == 1 && text[0] == '(' && !grouped_condition && sequel_formatter_has_case_before_matching_close(source, tokens, i, token_count)) {

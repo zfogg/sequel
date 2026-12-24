@@ -486,15 +486,21 @@ static sequel_status_t sequel_lexer_scan_document(const sequel_source_view_t *so
     } else if (source->data[i] == '%' && i + 1 < source->length && (source->data[i + 1] == 's' || source->data[i + 1] == '(')) {
       i += 2;
       if (source->data[start + 1] == '(') {
-        while (i < source->length && source->data[i] != ')')
+        /* Only a complete %(name)s placeholder can hide a delimiter group.
+         * Stop at nested opens to keep repeated modulo lookahead linear. */
+        while (i < source->length && source->data[i] != ')' && source->data[i] != '(')
           ++i;
-        if (i < source->length)
-          ++i;
-        if (i < source->length && source->data[i] == 's')
-          ++i;
+        if (i + 1 < source->length && source->data[i] == ')' && source->data[i + 1] == 's')
+          i += 2;
+        else
+          i = start + 1;
       }
-      kind = SEQUEL_TOKEN_PARAMETER;
-      flags = SEQUEL_TOKEN_FLAG_BIND | SEQUEL_TOKEN_FLAG_DIALECT_SPECIFIC;
+      if (i == start + 1) {
+        kind = SEQUEL_TOKEN_OPERATOR;
+      } else {
+        kind = SEQUEL_TOKEN_PARAMETER;
+        flags = SEQUEL_TOKEN_FLAG_BIND | SEQUEL_TOKEN_FLAG_DIALECT_SPECIFIC;
+      }
     } else if (source->data[i] == '?') {
       ++i;
       if (i < source->length && isdigit((unsigned char)source->data[i])) {

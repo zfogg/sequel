@@ -96,7 +96,29 @@ func TestFormatSQLSharedJSONCorpus(t *testing.T) {
 	}
 }
 
+func TestFormatMalformedPercentGroup(t *testing.T) {
+	sql := "-%" + strings.Repeat("(", 17)
+	for _, dialect := range []Dialect{DialectGeneric, DialectSQLite, DialectPostgreSQL, DialectDuckDB, DialectMySQL} {
+		if got, err := FormatSQL(dialect, sql); err == nil || got != sql {
+			t.Errorf("%s accepted malformed group (%d output bytes)", dialect, len(got))
+		}
+	}
+}
+
+func TestFormatDeepParenthesesInTokens(t *testing.T) {
+	opens := strings.Repeat("(", 17)
+	for _, sql := range []string{"--" + opens, "'" + opens + "'", "/*" + opens + "*/"} {
+		if got, err := FormatSQL(DialectDuckDB, sql); err != nil || got != sql {
+			t.Errorf("format %q = %q, %v", sql, got, err)
+		}
+	}
+}
+
 func FuzzFormatSQL(f *testing.F) {
+	f.Add("--"+strings.Repeat("(", 17), uint8(3))
+	f.Add(strings.Repeat(strings.Repeat("(", 17)+"1"+strings.Repeat(")", 17)+",", 2)+"2", uint8(0))
+	f.Add("-%"+strings.Repeat("(", 17), uint8(0))
+	f.Add("select 7%((2+1)), %(name)s", uint8(2))
 	for _, s := range []string{"select a,b from t where id=$1", "-- trailing  ", "select $$hello$$", "select [1,2]", "select /* nested /* x */ */ ?", "select 'one'\n 'two'"} {
 		f.Add(s, uint8(0))
 	}
