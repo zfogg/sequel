@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from conftest import SQL_INDENT_BYTES
+from conftest import FORMAT_DEPTH_MAX, SQL_INDENT_BYTES
 
 BINARY = str(Path(sys.argv.pop(1)).resolve())
 
@@ -246,7 +246,21 @@ class BinaryTests(unittest.TestCase):
         )
         out = run("format", "--dialect", "postgresql", sql=with_select)
         self.assertEqual(out.returncode, 0)
-        self.assertIn(b"SELECT 1\n", out.stdout)
+        expected_select = (
+            b"SELECT 1\n"
+            b"FROM t\n"
+            b"WHERE\n"
+            + SQL_INDENT_BYTES * 1 + b"(\n"
+            + SQL_INDENT_BYTES * 2 + b"a = 1\n"
+            + SQL_INDENT_BYTES * 2 + b"AND EXISTS (\n"
+            + SQL_INDENT_BYTES * 2 + b"SELECT 1\n"
+            + SQL_INDENT_BYTES * 2 + b"FROM other o\n"
+            + SQL_INDENT_BYTES * 2 + b"WHERE\n"
+            + SQL_INDENT_BYTES * 3 + b"o.id = t.id AND o.active = true AND o.kind = 'ranked'\n"
+            b")\n"
+            b")"
+        )
+        self.assertEqual(out.stdout, expected_select)
         with_commas = (
             b"SELECT 1 FROM t WHERE lower(coalesce(display_name || '#' || public_tag::text, "
             b"'unknown_player_name_placeholder_value')) = lower(:search::text)"
@@ -277,7 +291,10 @@ class BinaryTests(unittest.TestCase):
         self.assertIn(b"SELECT\n" + SQL_INDENT_BYTES * 3 + b"coalesce(", nested_out.stdout)
 
     def test_format_depth_limit(self):
-        deep = b"(" * 4097 + b"1" + b")" * 4097
+        # Note: the CLI parser rejects bare paren nesting > 64 levels before the
+        # formatter runs; exact SEQUEL_FORMAT_DEPTH_MAX is tested via
+        # sequel_format_tokens in sql_format_api_test.c.
+        deep = b"(" * (FORMAT_DEPTH_MAX + 1) + b"1" + b")" * (FORMAT_DEPTH_MAX + 1)
         result = run("format", "--dialect", "postgresql", sql=deep)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(result.stdout, b"")

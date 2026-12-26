@@ -44,19 +44,24 @@ endif()
 option(SEQUEL_BUILD_TESTS "Build sequel tests" ${PROJECT_IS_TOP_LEVEL})
 option(SEQUEL_BUILD_CLI "Build the sequel executable" ${PROJECT_IS_TOP_LEVEL})
 set(SEQUEL_FORMAT_DEPTH_MAX 4096 CACHE STRING "Maximum parenthesis nesting depth accepted by the formatter")
-if(NOT SEQUEL_FORMAT_DEPTH_MAX MATCHES "^[1-9][0-9]*$")
-  message(FATAL_ERROR "SEQUEL_FORMAT_DEPTH_MAX must be a positive integer")
+if(NOT SEQUEL_FORMAT_DEPTH_MAX MATCHES "^[1-9][0-9]*$" OR SEQUEL_FORMAT_DEPTH_MAX GREATER 65536)
+  message(FATAL_ERROR "SEQUEL_FORMAT_DEPTH_MAX must be an integer between 1 and 65536")
 endif()
 set(SEQUEL_FORMAT_INDENT_SIZE 2 CACHE STRING "Number of spaces or tabs per indentation level")
-if(NOT SEQUEL_FORMAT_INDENT_SIZE MATCHES "^[1-9][0-9]*$")
-  message(FATAL_ERROR "SEQUEL_FORMAT_INDENT_SIZE must be a positive integer")
-endif()
 set(SEQUEL_FORMAT_INDENT_STYLE "spaces" CACHE STRING "Indentation style for the SQL formatter (spaces or tabs)")
 set_property(CACHE SEQUEL_FORMAT_INDENT_STYLE PROPERTY STRINGS spaces tabs)
 if(SEQUEL_FORMAT_INDENT_STYLE STREQUAL "spaces")
   set(_sequel_indent_style_tabs 0)
+  set(_sequel_allowed_indent_sizes 1 2 4 8)
+  if(NOT SEQUEL_FORMAT_INDENT_SIZE IN_LIST _sequel_allowed_indent_sizes)
+    message(FATAL_ERROR "SEQUEL_FORMAT_INDENT_SIZE must be one of 1, 2, 4, or 8 for spaces")
+  endif()
 elseif(SEQUEL_FORMAT_INDENT_STYLE STREQUAL "tabs")
   set(_sequel_indent_style_tabs 1)
+  set(_sequel_allowed_indent_sizes 1 2 3 4)
+  if(NOT SEQUEL_FORMAT_INDENT_SIZE IN_LIST _sequel_allowed_indent_sizes)
+    message(FATAL_ERROR "SEQUEL_FORMAT_INDENT_SIZE must be one of 1, 2, 3, or 4 for tabs")
+  endif()
 else()
   message(FATAL_ERROR "SEQUEL_FORMAT_INDENT_STYLE must be 'spaces' or 'tabs'")
 endif()
@@ -177,10 +182,9 @@ target_include_directories(sequel PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 target_link_libraries(sequel PRIVATE ${SEQUEL_UTF8PROC_TARGET})
-target_compile_definitions(sequel PUBLIC
+target_compile_definitions(sequel PRIVATE
   SEQUEL_FORMAT_DEPTH_MAX=${SEQUEL_FORMAT_DEPTH_MAX}
   SEQUEL_FORMAT_INDENT_SIZE=${SEQUEL_FORMAT_INDENT_SIZE}
-  SEQUEL_FORMAT_INDENT_STYLE="${SEQUEL_FORMAT_INDENT_STYLE}"
   SEQUEL_FORMAT_INDENT_STYLE_TABS=${_sequel_indent_style_tabs})
 set_target_properties(sequel PROPERTIES POSITION_INDEPENDENT_CODE ON
   VERSION ${PROJECT_VERSION} SOVERSION 0)

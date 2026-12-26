@@ -15,14 +15,18 @@
 #define SEQUEL_FORMAT_INDENT_SIZE 2
 #endif
 
-/** Indentation style emitted by the formatter ("spaces" or "tabs"). */
-#ifndef SEQUEL_FORMAT_INDENT_STYLE
-#define SEQUEL_FORMAT_INDENT_STYLE "spaces"
-#endif
-
 /** Non-zero when SEQUEL_FORMAT_INDENT_STYLE is "tabs". */
 #ifndef SEQUEL_FORMAT_INDENT_STYLE_TABS
 #define SEQUEL_FORMAT_INDENT_STYLE_TABS 0
+#endif
+
+/** Indentation style emitted by the formatter ("spaces" or "tabs"). */
+#ifndef SEQUEL_FORMAT_INDENT_STYLE
+#if SEQUEL_FORMAT_INDENT_STYLE_TABS
+#define SEQUEL_FORMAT_INDENT_STYLE "tabs"
+#else
+#define SEQUEL_FORMAT_INDENT_STYLE "spaces"
+#endif
 #endif
 
 /** Single indentation unit emitted by the formatter. */
@@ -37,7 +41,7 @@
 #elif SEQUEL_FORMAT_INDENT_SIZE == 4
 #define SQL_INDENT "\t\t\t\t"
 #else
-#define SQL_INDENT "\t"
+#error "Unsupported SEQUEL_FORMAT_INDENT_SIZE for tabs (expected 1..4)"
 #endif
 #elif SEQUEL_FORMAT_INDENT_SIZE == 1
 #define SQL_INDENT " "
@@ -48,7 +52,7 @@
 #elif SEQUEL_FORMAT_INDENT_SIZE == 8
 #define SQL_INDENT "        "
 #else
-#define SQL_INDENT "  "
+#error "Unsupported SEQUEL_FORMAT_INDENT_SIZE for spaces (expected 1, 2, 4, or 8)"
 #endif
 #endif
 #define SQL_INDENT_LEN (sizeof(SQL_INDENT) - 1)

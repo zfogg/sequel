@@ -121,16 +121,37 @@ int main(void) {
   /* Verify compile-time indent defaults/macros match formatted output. */
   const char *indent_sql = "SELECT a, b FROM t";
   CHECK(sequel_format(indent_sql, SEQUEL_POSTGRESQL, wrapped, sizeof(wrapped), &length) == SEQUEL_OK);
+  CHECK(SQL_INDENT_LEN == SEQUEL_FORMAT_INDENT_SIZE);
 #if SEQUEL_FORMAT_INDENT_STYLE_TABS
   CHECK(strcmp(SEQUEL_FORMAT_INDENT_STYLE, "tabs") == 0);
   CHECK(strcmp(wrapped, "SELECT\n" SQL_INDENT "a,\n" SQL_INDENT "b\nFROM t") == 0);
 #else
   CHECK(strcmp(SEQUEL_FORMAT_INDENT_STYLE, "spaces") == 0);
   CHECK(SEQUEL_FORMAT_INDENT_SIZE > 0);
-  CHECK(strstr(wrapped, "SELECT\n" SQL_INDENT "a,\n" SQL_INDENT "b\nFROM t") != NULL);
+  CHECK(strcmp(wrapped, "SELECT\n" SQL_INDENT "a,\n" SQL_INDENT "b\nFROM t") == 0);
 #endif
 
-  /* SEQUEL_FORMAT_DEPTH_MAX boundary via sequel_format_tokens: +1 fails with SEQUEL_ERR_LIMIT. */
+  /* SEQUEL_FORMAT_DEPTH_MAX boundary via sequel_format_tokens: exact succeeds, +1 fails with SEQUEL_ERR_LIMIT. */
+  size_t exact_depth = (size_t)SEQUEL_FORMAT_DEPTH_MAX;
+  char *at_limit = malloc(exact_depth * 2 + 2);
+  CHECK(at_limit);
+  memset(at_limit, '(', exact_depth);
+  at_limit[exact_depth] = '1';
+  memset(at_limit + exact_depth + 1, ')', exact_depth);
+  at_limit[exact_depth * 2 + 1] = 0;
+  sequel_source_view_t exact_view = {at_limit, exact_depth * 2 + 1};
+  sequel_parse_options_t parse_opts;
+  sequel_parse_options_init(&parse_opts);
+  parse_opts.dialect = SEQUEL_POSTGRESQL;
+  sequel_lexed_document_t *exact_lexed = NULL;
+  CHECK(sequel_lex(&exact_view, &parse_opts, NULL, &exact_lexed) == SEQUEL_OK);
+  sequel_text_result_t exact_result = {0};
+  CHECK(sequel_format_tokens(exact_lexed, NULL, &exact_result) == SEQUEL_OK);
+  CHECK(exact_result.data != NULL && exact_result.length > 0);
+  sequel_text_result_free(&exact_result);
+  sequel_lexed_document_free(exact_lexed);
+  free(at_limit);
+
   size_t over_depth = (size_t)SEQUEL_FORMAT_DEPTH_MAX + 1;
   char *too_deep = malloc(over_depth * 2 + 2);
   CHECK(too_deep);
@@ -139,9 +160,6 @@ int main(void) {
   memset(too_deep + over_depth + 1, ')', over_depth);
   too_deep[over_depth * 2 + 1] = 0;
   sequel_source_view_t deep_view = {too_deep, over_depth * 2 + 1};
-  sequel_parse_options_t parse_opts;
-  sequel_parse_options_init(&parse_opts);
-  parse_opts.dialect = SEQUEL_POSTGRESQL;
   sequel_lexed_document_t *deep_lexed = NULL;
   CHECK(sequel_lex(&deep_view, &parse_opts, NULL, &deep_lexed) == SEQUEL_OK);
   sequel_text_result_t deep_result = {0};
