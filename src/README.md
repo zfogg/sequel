@@ -34,15 +34,12 @@ Input reads are bounded to 1 GiB plus one byte to detect overflow. Invalid quoti
 invalid UTF-8, embedded NULs and lexer limits fail before edited files are written.
 Formatting is lexical, not SQL validation.
 
-`--edit-file PATH` conservatively collapses existing horizontal gaps between
-tokens to one space. Newlines, blank lines, indentation, comments, literals and
-trailing whitespace are preserved byte for byte, including CRLF and missing final
-newlines. Multiple statements are lexed together, without splitting semicolons
-inside quoted text or comments. This mode does not reflow clauses like stdout
-formatting. The complete result is written and flushed to an exclusive temporary
-sibling before replacing the original, retaining permission bits. Symlinks and
-nonregular files are rejected. Replacement changes the inode; other hard links
-retain their original contents.
+`--edit-file PATH` uses the same `sequel_format_ex` formatting path as stdout
+formatting and writes the complete result to an exclusive temporary sibling
+before replacing the original, retaining permission bits. Multiple statements
+are lexed together, without splitting semicolons inside quoted text or comments.
+Symlinks and nonregular files are rejected. Replacement changes the inode; other
+hard links retain their original contents.
 
 ## SQL embedded in source files
 

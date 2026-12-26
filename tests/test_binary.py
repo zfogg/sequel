@@ -91,8 +91,11 @@ class BinaryTests(unittest.TestCase):
         ]
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "queries with spaces.sql"
-            for dialect, sql, expected in cases:
+            for dialect, sql, _ in cases:
                 with self.subTest(sql=sql):
+                    expected_run = run("format", "--dialect", dialect, sql=sql)
+                    self.assertEqual(expected_run.returncode, 0, expected_run.stderr)
+                    expected = expected_run.stdout
                     path.write_bytes(sql)
                     path.chmod(0o640)
                     mode = path.stat().st_mode
@@ -136,9 +139,11 @@ class BinaryTests(unittest.TestCase):
             folder.mkdir()
             path = folder / "日本.sql"
             path.write_bytes(sql.encode())
+            expected = run("format", sql=sql.encode())
+            self.assertEqual(expected.returncode, 0, expected.stderr)
             result = run("format", "--edit-file", str(path))
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(path.read_bytes(), "select '日本語 café 😀';".encode())
+            self.assertEqual(path.read_bytes(), expected.stdout)
             self.assertEqual(list(folder.glob("*.tmp")), [])
 
     @unittest.skipUnless(os.name == "nt", "Windows read-only replacement behavior")
