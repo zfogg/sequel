@@ -143,12 +143,14 @@ static int sequel_formatter_is_comma(const sequel_source_view_t source, const se
 
 static int sequel_formatter_is_semicolon(const sequel_source_view_t source, const sequel_token_t *token) { return sequel_token_is_single_punctuation(token) && source.data[token->range.start] == ';'; }
 
+/** @brief Wrapping strategy active for a parenthesized expression group. */
 typedef enum {
   SEQUEL_WRAP_NONE = 0,
   SEQUEL_WRAP_BOOL = 1,
   SEQUEL_WRAP_CONCAT = 2,
 } sequel_wrap_kind_t;
 
+/** @brief DDL target object currently being formatted in CREATE/ALTER statements. */
 typedef enum {
   SEQUEL_OBJ_NONE = 0,
   SEQUEL_OBJ_INDEX,
@@ -156,18 +158,21 @@ typedef enum {
   SEQUEL_OBJ_TABLE_BODY,
 } sequel_object_kind_t;
 
+/** @brief Growable output text buffer used during formatting. */
 typedef struct {
   char *data;
   size_t length;
   size_t capacity;
 } sequel_fmt_buf_t;
 
+/** @brief Bounded stack of parenthesis depths for active formatting contexts. */
 typedef struct {
   size_t *items;
   size_t count;
   size_t cap;
 } sequel_depth_stack_t;
 
+/** @brief Mutable state carried across tokens while formatting a lexed document. */
 typedef struct {
   const sequel_lexed_document_t *lexed;
   const sequel_format_options_t *settings;
@@ -203,6 +208,7 @@ typedef struct {
   uint32_t *clause_stack;
 } sequel_fmt_state_t;
 
+/** @brief Per-token classification flags computed before emitting breaks and spacing. */
 typedef struct {
   const sequel_token_t *token;
   size_t index;
@@ -377,6 +383,13 @@ static int sequel_formatter_append_comment(char **data, size_t *length, size_t *
   return 1;
 }
 
+/**
+ * @brief Pushes a parenthesis depth onto a stack if capacity permits.
+ * @param stack Target depth stack.
+ * @param value Depth value to push.
+ * @param dedup_top When true, skip pushing if the stack top already equals @p value.
+ * @return True if @p value was pushed, false if full or deduplicated.
+ */
 static bool fmt_depth_push(sequel_depth_stack_t *stack, size_t value, bool dedup_top) {
   if (stack->count >= stack->cap)
     return false;
@@ -386,6 +399,12 @@ static bool fmt_depth_push(sequel_depth_stack_t *stack, size_t value, bool dedup
   return true;
 }
 
+/**
+ * @brief Pops the top entry of a depth stack if it matches @p expected.
+ * @param stack Target depth stack.
+ * @param expected Depth value that must be at the top to pop.
+ * @return True if an entry was popped.
+ */
 static bool fmt_depth_pop_if(sequel_depth_stack_t *stack, size_t expected) {
   if (!stack->count || stack->items[stack->count - 1] != expected)
     return false;
@@ -393,6 +412,11 @@ static bool fmt_depth_pop_if(sequel_depth_stack_t *stack, size_t expected) {
   return true;
 }
 
+/**
+ * @brief Returns the top entry of a depth stack, or 0 when empty.
+ * @param stack Depth stack to inspect.
+ * @return Top depth value, or 0 if the stack is empty.
+ */
 static size_t fmt_depth_top(const sequel_depth_stack_t *stack) { return stack->count ? stack->items[stack->count - 1] : 0; }
 
 static bool fmt_in_create_index(const sequel_fmt_state_t *st) { return st->stmt_kind == SEQUEL_SYNTAX_CREATE_STATEMENT && st->object_kind == SEQUEL_OBJ_INDEX; }
@@ -405,12 +429,23 @@ static bool fmt_in_create_table_body(const sequel_fmt_state_t *st) { return st->
 
 static bool fmt_in_alter_table(const sequel_fmt_state_t *st) { return st->stmt_kind == SEQUEL_SYNTAX_ALTER_STATEMENT && st->object_kind == SEQUEL_OBJ_TABLE; }
 
+/**
+ * @brief Appends a newline and clamped indentation to the formatter buffer.
+ * @param st Formatter state.
+ * @param indent Requested indentation level (clamped to SEQUEL_DEPTH_MAX).
+ * @return SEQUEL_OK on success or an error status on allocation failure.
+ */
 static sequel_status_t fmt_line_start(sequel_fmt_state_t *st, size_t indent) {
   if (indent > (size_t)SEQUEL_DEPTH_MAX)
     indent = (size_t)SEQUEL_DEPTH_MAX;
   return sequel_format_append_line_start(&st->buf.data, &st->buf.length, &st->buf.capacity, indent);
 }
 
+/**
+ * @brief Pre-scans structural parenthesis nesting and enables deep group expansion.
+ * @param st Formatter state containing source and token slice.
+ * @return SEQUEL_OK, SEQUEL_ERR_INVALID_ARGUMENT for bad token ranges, or SEQUEL_ERR_LIMIT if nesting exceeds SEQUEL_FORMAT_DEPTH_MAX.
+ */
 static sequel_status_t fmt_scan_paren_depth(sequel_fmt_state_t *st) {
   /* Expand only structural parentheses. Raw bytes may belong to comments,
    * quoted values or bind parameters. */
@@ -430,6 +465,10 @@ static sequel_status_t fmt_scan_paren_depth(sequel_fmt_state_t *st) {
   return SEQUEL_OK;
 }
 
+/**
+ * @brief Releases all heap buffers owned by a formatter state and zeroes it.
+ * @param st Formatter state to clean up.
+ */
 static void fmt_state_free(sequel_fmt_state_t *st) {
   free(st->query_depths.items);
   free(st->window_depths.items);
@@ -442,6 +481,13 @@ static void fmt_state_free(sequel_fmt_state_t *st) {
   *st = (sequel_fmt_state_t){0};
 }
 
+/**
+ * @brief Initializes formatter state, validates parenthesis depth, and allocates context stacks.
+ * @param[out] st Formatter state to initialize.
+ * @param lexed Input lexed document.
+ * @param settings Effective formatting options.
+ * @return SEQUEL_OK on success, or an error status on invalid input, depth limit, or OOM.
+ */
 static sequel_status_t fmt_state_init(sequel_fmt_state_t *st, const sequel_lexed_document_t *lexed, const sequel_format_options_t *settings) {
   *st = (sequel_fmt_state_t){
       .lexed = lexed,
@@ -470,6 +516,10 @@ static sequel_status_t fmt_state_init(sequel_fmt_state_t *st, const sequel_lexed
   return SEQUEL_OK;
 }
 
+/**
+ * @brief Resets per-statement tracking state after emitting a semicolon.
+ * @param st Formatter state to reset.
+ */
 static void fmt_state_reset_statement(sequel_fmt_state_t *st) {
   memset(st->between_stack, 0, st->stack_cap * sizeof(*st->between_stack));
   st->between_overflow_depth = 0;
@@ -498,6 +548,13 @@ static void fmt_state_reset_statement(sequel_fmt_state_t *st) {
   st->previous = SEQUEL_TOKEN_EOF;
 }
 
+/**
+ * @brief Updates the active statement and DDL object kind at top-level parenthesis depth.
+ * @param st Formatter state.
+ * @param token Current token.
+ * @param index Index of @p token in the token array.
+ * @param keyword True when @p token is a SQL keyword.
+ */
 static void fmt_update_stmt_kind(sequel_fmt_state_t *st, const sequel_token_t *token, size_t index, bool keyword) {
   if (st->paren_depth != 0)
     return;
@@ -545,6 +602,14 @@ static void fmt_update_stmt_kind(sequel_fmt_state_t *st, const sequel_token_t *t
   }
 }
 
+/**
+ * @brief Classifies the current token into formatting flags and updates pre-emit context.
+ * @param st Formatter state.
+ * @param token Current token.
+ * @param index Index of @p token in the token array.
+ * @param follows_closed_cte True when the token immediately follows a closed CTE group (and is not a comma).
+ * @param[out] tok Populated per-token classification record.
+ */
 static void fmt_classify_token(sequel_fmt_state_t *st, const sequel_token_t *token, size_t index, bool follows_closed_cte, sequel_fmt_tok_t *tok) {
   bool keyword = sequel_token_is_keyword(token);
   bool join_modifier = sequel_formatter_is_join_lead(st->source, token);
@@ -628,6 +693,12 @@ static void fmt_classify_token(sequel_fmt_state_t *st, const sequel_token_t *tok
   };
 }
 
+/**
+ * @brief Emits leading line breaks and indentation required before the classified token.
+ * @param st Formatter state.
+ * @param tok Classified current token.
+ * @return SEQUEL_OK on success or an error status on allocation failure.
+ */
 static sequel_status_t fmt_emit_line_break(sequel_fmt_state_t *st, const sequel_fmt_tok_t *tok) {
   const sequel_token_t *token = tok->token;
   if (st->pending_clause_body && !tok->upsert_on && !sequel_formatter_is_by_keyword(st->source, token) && !tok->grouped_condition) {
@@ -667,6 +738,12 @@ static sequel_status_t fmt_emit_line_break(sequel_fmt_state_t *st, const sequel_
   return SEQUEL_OK;
 }
 
+/**
+ * @brief Updates delimiter depths and closes nested formatting scopes for single-character punctuation.
+ * @param st Formatter state.
+ * @param tok Classified current token.
+ * @return SEQUEL_OK on success or an error status on allocation failure.
+ */
 static sequel_status_t fmt_handle_punctuation(sequel_fmt_state_t *st, const sequel_fmt_tok_t *tok) {
   const sequel_token_t *token = tok->token;
   if (!sequel_token_is_single_punctuation(token))
@@ -761,6 +838,14 @@ static sequel_status_t fmt_handle_punctuation(sequel_fmt_state_t *st, const sequ
   return SEQUEL_OK;
 }
 
+/**
+ * @brief Appends spacing or expanded-group line breaks immediately before emitting token text.
+ * @param st Formatter state.
+ * @param tok Classified current token.
+ * @param text Effective token text to be emitted.
+ * @param text_length Length of @p text in bytes.
+ * @return SEQUEL_OK on success or an error status on allocation failure.
+ */
 static sequel_status_t fmt_append_spacing(sequel_fmt_state_t *st, const sequel_fmt_tok_t *tok, const char *text, size_t text_length) {
   const sequel_token_t *token = tok->token;
   bool punctuation = token->kind == SEQUEL_TOKEN_PUNCTUATION;
@@ -829,6 +914,14 @@ static sequel_status_t fmt_append_spacing(sequel_fmt_state_t *st, const sequel_f
   return SEQUEL_OK;
 }
 
+/**
+ * @brief Updates post-token context, emits trailing line breaks (commas, groups, semicolons), and advances previous-token state.
+ * @param st Formatter state.
+ * @param tok Classified current token.
+ * @param text Effective token text that was emitted.
+ * @param text_length Length of @p text in bytes.
+ * @return SEQUEL_OK on success or an error status on allocation failure.
+ */
 static sequel_status_t fmt_handle_after_token(sequel_fmt_state_t *st, const sequel_fmt_tok_t *tok, const char *text, size_t text_length) {
   const sequel_token_t *token = tok->token;
   bool punctuation = token->kind == SEQUEL_TOKEN_PUNCTUATION;
@@ -912,6 +1005,10 @@ static sequel_status_t fmt_handle_after_token(sequel_fmt_state_t *st, const sequ
   return SEQUEL_OK;
 }
 
+/**
+ * @brief Removes extraneous spaces inserted after `':` sequences in DuckDB when preserving comments and literals.
+ * @param st Formatter state holding the finalized output buffer.
+ */
 static void fmt_apply_duckdb_colon_fix(sequel_fmt_state_t *st) {
   if (sequel_lexed_dialect(st->lexed) != SEQUEL_DUCKDB || !st->settings->preserve_comments || !st->settings->preserve_literals || !strstr(st->source.data, "':"))
     return;
@@ -928,6 +1025,13 @@ static void fmt_apply_duckdb_colon_fix(sequel_fmt_state_t *st) {
   }
 }
 
+/**
+ * @brief Formats a lexed SQL document using syntax-aware rules.
+ * @param lexed Input lexed document.
+ * @param settings Effective formatting options.
+ * @param[out] out Destination receiving the formatted text result on success.
+ * @return SEQUEL_OK on success or an error status on invalid input, depth limit, or OOM.
+ */
 static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const sequel_format_options_t *settings, sequel_text_result_t *out) {
   sequel_fmt_state_t st;
   sequel_status_t status = fmt_state_init(&st, lexed, settings);
