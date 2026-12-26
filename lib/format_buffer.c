@@ -39,10 +39,21 @@ int sequel_format_append_line_start(char **data, size_t *length, size_t *capacit
     --*length;
   if (*length && (*data)[*length - 1] != '\n' && !sequel_format_append_text(data, length, capacity, "\n", 1))
     return 0;
-  const char *indent_char = SEQUEL_FORMAT_INDENT_STYLE_TABS ? "\t" : " ";
-  for (size_t i = 0; i < indent; ++i)
-    for (size_t s = 0; s < (size_t)SEQUEL_FORMAT_INDENT_SIZE; ++s)
-      if (!sequel_format_append_text(data, length, capacity, indent_char, 1))
-        return 0;
+  if (indent > 0) {
+    if (indent > SIZE_MAX / (size_t)SEQUEL_FORMAT_INDENT_SIZE)
+      return 0;
+    size_t total = indent * (size_t)SEQUEL_FORMAT_INDENT_SIZE;
+    char ch = SEQUEL_FORMAT_INDENT_STYLE_TABS ? '\t' : ' ';
+    char stack_buf[256];
+    char *buf = total <= sizeof(stack_buf) ? stack_buf : malloc(total);
+    if (!buf)
+      return 0;
+    memset(buf, ch, total);
+    int ok = sequel_format_append_text(data, length, capacity, buf, total);
+    if (buf != stack_buf)
+      free(buf);
+    if (!ok)
+      return 0;
+  }
   return 1;
 }
