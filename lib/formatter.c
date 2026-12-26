@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include <sequel/formatter.h>
+#include <sequel/limits.h>
 
 #include "format_buffer.h"
 #include "format_rules.h"
@@ -171,7 +172,8 @@ static int sequel_formatter_group_wrap_kind(const sequel_source_view_t source, c
     span += tok->range.end - tok->range.start;
     prev_end = tok->range.end;
     if (sequel_formatter_is_open_paren(source, tok)) {
-      ++depth;
+      if (++depth > (size_t)SEQUEL_FORMAT_DEPTH_MAX)
+        return SEQUEL_WRAP_NONE;
       continue;
     }
     if (sequel_formatter_is_close_paren(source, tok)) {
@@ -262,11 +264,12 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
   for (size_t i = 0, depth = 0; i < token_count; ++i) {
     if (!sequel_token_has_range(&tokens[i], source.length))
       goto invalid;
-    if (sequel_formatter_is_open_paren(source, &tokens[i]) && ++depth > 16) {
-      expand_groups = true;
-      break;
-    }
-    if (depth && sequel_formatter_is_close_paren(source, &tokens[i]))
+    if (sequel_formatter_is_open_paren(source, &tokens[i])) {
+      if (++depth > (size_t)SEQUEL_FORMAT_DEPTH_MAX)
+        return SEQUEL_ERR_LIMIT;
+      if (depth > 16)
+        expand_groups = true;
+    } else if (depth && sequel_formatter_is_close_paren(source, &tokens[i]))
       --depth;
   }
   size_t paren_depth = 0;

@@ -252,6 +252,12 @@ class BinaryTests(unittest.TestCase):
         self.assertEqual(out_commas.returncode, 0)
         self.assertIn(b"coalesce(display_name || '#' || public_tag::text, 'unknown_player_name_placeholder_value')", out_commas.stdout)
 
+    def test_format_depth_limit(self):
+        deep = b"(" * 4097 + b"1" + b")" * 4097
+        result = run("format", "--dialect", "postgresql", sql=deep)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, b"")
+
     @unittest.skipIf(os.name == "nt", "POSIX pseudo-terminal required")
     def test_interactive_stdin_does_not_wait(self):
         import pty
