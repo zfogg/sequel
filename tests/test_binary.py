@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from conftest import SQL_INDENT_BYTES
+
 BINARY = str(Path(sys.argv.pop(1)).resolve())
 
 
@@ -196,21 +198,21 @@ class BinaryTests(unittest.TestCase):
             b"SELECT 1\n"
             b"FROM ranked\n"
             b"WHERE\n"
-            b"  (:search::text = '' AND rank IS NOT NULL)\n"
-            b"  OR (\n"
-            b"    :search::text <> ''\n"
-            b"    AND (\n"
-            b"      (\n"
-            b"        position('#' IN :search::text) = 0\n"
-            b"        AND strpos(lower(display_name), lower(:search::text)) > 0\n"
-            b"      )\n"
-            b"      OR lower(\n"
-            b"        display_name\n"
-            b"        || '#'\n"
-            b"        || lpad(public_tag::text, greatest(6, length(public_tag::text)), '0')\n"
-            b"      ) = lower(:search::text)\n"
-            b"    )\n"
-            b"  )"
+            + SQL_INDENT_BYTES * 1 + b"(:search::text = '' AND rank IS NOT NULL)\n"
+            + SQL_INDENT_BYTES * 1 + b"OR (\n"
+            + SQL_INDENT_BYTES * 2 + b":search::text <> ''\n"
+            + SQL_INDENT_BYTES * 2 + b"AND (\n"
+            + SQL_INDENT_BYTES * 3 + b"(\n"
+            + SQL_INDENT_BYTES * 4 + b"position('#' IN :search::text) = 0\n"
+            + SQL_INDENT_BYTES * 4 + b"AND strpos(lower(display_name), lower(:search::text)) > 0\n"
+            + SQL_INDENT_BYTES * 3 + b")\n"
+            + SQL_INDENT_BYTES * 3 + b"OR lower(\n"
+            + SQL_INDENT_BYTES * 4 + b"display_name\n"
+            + SQL_INDENT_BYTES * 4 + b"|| '#'\n"
+            + SQL_INDENT_BYTES * 4 + b"|| lpad(public_tag::text, greatest(6, length(public_tag::text)), '0')\n"
+            + SQL_INDENT_BYTES * 3 + b") = lower(:search::text)\n"
+            + SQL_INDENT_BYTES * 2 + b")\n"
+            + SQL_INDENT_BYTES * 1 + b")"
         )
         first = run("format", "--dialect", "postgresql", sql=sql)
         self.assertEqual(first.returncode, 0)
@@ -225,7 +227,9 @@ class BinaryTests(unittest.TestCase):
         self.assertEqual(out.returncode, 0)
         self.assertEqual(
             out.stdout,
-            b"SELECT 1\nFROM t\nWHERE\n  (a = 1 AND b = 2)\n  OR (c = 3 AND d = 4)",
+            b"SELECT 1\nFROM t\nWHERE\n"
+            + SQL_INDENT_BYTES * 1 + b"(a = 1 AND b = 2)\n"
+            + SQL_INDENT_BYTES * 1 + b"OR (c = 3 AND d = 4)",
         )
         between = (
             b"SELECT 1 FROM t WHERE (created_at BETWEEN '2026-01-01'::timestamptz "
@@ -259,7 +263,7 @@ class BinaryTests(unittest.TestCase):
         long_expr = b"coalesce(very_long_column_name_one, very_long_column_name_two, very_long_column_name_three) AS result_value"
         long_select = run("format", "--dialect", "postgresql", sql=b"SELECT " + long_expr + b" FROM t")
         self.assertEqual(long_select.returncode, 0)
-        self.assertTrue(long_select.stdout.startswith(b"SELECT\n  "))
+        self.assertTrue(long_select.stdout.startswith(b"SELECT\n" + SQL_INDENT_BYTES))
 
         edge_select = b"SELECT coalesce(alpha_beta_gamma_delta_eps_zeta_eta_theta_iota_kappa_ab, 1) AS x"
         self.assertEqual(len(edge_select), 80)
@@ -270,7 +274,7 @@ class BinaryTests(unittest.TestCase):
         nested = b"SELECT 1 FROM t WHERE EXISTS (SELECT 1 FROM u WHERE EXISTS (" + edge_select + b"))"
         nested_out = run("format", "--dialect", "postgresql", sql=nested)
         self.assertEqual(nested_out.returncode, 0)
-        self.assertIn(b"SELECT\n      coalesce(", nested_out.stdout)
+        self.assertIn(b"SELECT\n" + SQL_INDENT_BYTES * 3 + b"coalesce(", nested_out.stdout)
 
     def test_format_depth_limit(self):
         deep = b"(" * 4097 + b"1" + b")" * 4097

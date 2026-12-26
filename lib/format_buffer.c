@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+#include <sequel/formatter.h>
+
 #include "format_buffer.h"
 
 int sequel_format_append_text(char **data, size_t *length, size_t *capacity, const char *text, size_t amount) {
@@ -38,7 +40,7 @@ int sequel_format_append_line_start(char **data, size_t *length, size_t *capacit
   if (*length && (*data)[*length - 1] != '\n' && !sequel_format_append_text(data, length, capacity, "\n", 1))
     return 0;
   for (size_t i = 0; i < indent; ++i)
-    if (!sequel_format_append_text(data, length, capacity, "  ", 2))
+    if (!sequel_format_append_text(data, length, capacity, SQL_INDENT, SQL_INDENT_LEN))
       return 0;
   return 1;
 }
