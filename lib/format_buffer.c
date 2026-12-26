@@ -39,15 +39,10 @@ int sequel_format_append_line_start(char **data, size_t *length, size_t *capacit
     --*length;
   if (*length && (*data)[*length - 1] != '\n' && !sequel_format_append_text(data, length, capacity, "\n", 1))
     return 0;
-  for (size_t i = 0; i < indent; ++i) {
-#if SEQUEL_FORMAT_INDENT_STYLE_TABS
-    if (!sequel_format_append_text(data, length, capacity, "\t", 1))
-      return 0;
-#else
+  const char *indent_char = SEQUEL_FORMAT_INDENT_STYLE_TABS ? "\t" : " ";
+  for (size_t i = 0; i < indent; ++i)
     for (size_t s = 0; s < (size_t)SEQUEL_FORMAT_INDENT_SIZE; ++s)
-      if (!sequel_format_append_text(data, length, capacity, " ", 1))
+      if (!sequel_format_append_text(data, length, capacity, indent_char, 1))
         return 0;
-#endif
-  }
   return 1;
 }

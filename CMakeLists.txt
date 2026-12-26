@@ -47,7 +47,7 @@ set(SEQUEL_FORMAT_DEPTH_MAX 4096 CACHE STRING "Maximum parenthesis nesting depth
 if(NOT SEQUEL_FORMAT_DEPTH_MAX MATCHES "^[1-9][0-9]*$")
   message(FATAL_ERROR "SEQUEL_FORMAT_DEPTH_MAX must be a positive integer")
 endif()
-set(SEQUEL_FORMAT_INDENT_SIZE 2 CACHE STRING "Number of spaces per indentation level (or visual tab width)")
+set(SEQUEL_FORMAT_INDENT_SIZE 2 CACHE STRING "Number of spaces or tabs per indentation level")
 if(NOT SEQUEL_FORMAT_INDENT_SIZE MATCHES "^[1-9][0-9]*$")
   message(FATAL_ERROR "SEQUEL_FORMAT_INDENT_SIZE must be a positive integer")
 endif()
