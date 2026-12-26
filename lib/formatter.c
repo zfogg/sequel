@@ -148,9 +148,9 @@ enum {
   SEQUEL_WRAP_CONCAT = 2,
 };
 
-static bool sequel_formatter_select_fits_inline(const sequel_source_view_t source, const sequel_token_t *tokens, size_t start, size_t count) {
+static bool sequel_formatter_select_fits_inline(const sequel_source_view_t source, const sequel_token_t *tokens, size_t start, size_t count, size_t indent_width) {
   size_t depth = 0;
-  size_t span = tokens[start].range.end - tokens[start].range.start;
+  size_t span = indent_width + (tokens[start].range.end - tokens[start].range.start);
   size_t prev_end = tokens[start].range.end;
   size_t expr_tokens = 0;
   for (size_t i = start + 1; i < count; ++i) {
@@ -188,14 +188,14 @@ static bool sequel_formatter_select_fits_inline(const sequel_source_view_t sourc
   return expr_tokens > 0 && depth == 0;
 }
 
-static int sequel_formatter_group_wrap_kind(const sequel_source_view_t source, const sequel_token_t *tokens, size_t start, size_t count) {
+static int sequel_formatter_group_wrap_kind(const sequel_source_view_t source, const sequel_token_t *tokens, size_t start, size_t count, size_t indent_width) {
   size_t depth = 1;
   bool has_direct_bool = false;
   bool has_direct_concat = false;
   bool has_direct_comma = false;
   bool has_nested_clause = false;
   bool between_pending = false;
-  size_t span = tokens[start].range.end - tokens[start].range.start;
+  size_t span = indent_width + (tokens[start].range.end - tokens[start].range.start);
   size_t prev_end = tokens[start].range.end;
   for (size_t i = start + 1; i < count && depth > 0; ++i) {
     const sequel_token_t *tok = &tokens[i];
@@ -242,7 +242,7 @@ static int sequel_formatter_group_wrap_kind(const sequel_source_view_t source, c
     return SEQUEL_WRAP_NONE;
   if (has_direct_bool && span > 80)
     return SEQUEL_WRAP_BOOL;
-  if (has_direct_concat && span > 60)
+  if (has_direct_concat && span > 80)
     return SEQUEL_WRAP_CONCAT;
   return SEQUEL_WRAP_NONE;
 }
@@ -440,7 +440,7 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
         indent = paren_depth + case_depth * 2 - 1;
       if (!sequel_format_append_line_start(&data, &length, &capacity, indent))
         goto no_memory;
-      if ((select_start && !distinct_on_group && !sequel_formatter_select_fits_inline(source, tokens, i, token_count)) ||
+      if ((select_start && !distinct_on_group && !sequel_formatter_select_fits_inline(source, tokens, i, token_count, indent * 2)) ||
           (sequel_formatter_is_clause_header(token->keyword_id) && !select_start && !upsert_on && !window_boundary))
         pending_clause_body = true;
     }
@@ -587,7 +587,7 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
     if (punctuation && text_length == 1 && text[0] == '(' && paren_depth > 0 && paren_depth < 64 &&
         !in_create_table && !in_alter_table && !in_create_index &&
         (clause == SEQUEL_KEYWORD_WHERE || clause == SEQUEL_KEYWORD_HAVING || clause == SEQUEL_KEYWORD_ON)) {
-      int kind = sequel_formatter_group_wrap_kind(source, tokens, i, token_count);
+      int kind = sequel_formatter_group_wrap_kind(source, tokens, i, token_count, paren_depth * 2);
       if (kind != SEQUEL_WRAP_NONE) {
         wrap_stack[paren_depth] = kind;
         if (!sequel_format_append_line_start(&data, &length, &capacity, paren_depth + 1))
