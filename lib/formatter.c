@@ -574,30 +574,12 @@ static void fmt_update_stmt_kind(sequel_fmt_state_t *st, const sequel_token_t *t
       st->object_kind = SEQUEL_OBJ_TABLE;
     }
   } else if (st->stmt_kind == SEQUEL_SYNTAX_UNKNOWN_STATEMENT && keyword) {
-    switch (token->keyword_id) {
-      case SEQUEL_KEYWORD_SELECT:
-        st->stmt_kind = SEQUEL_SYNTAX_SELECT_STATEMENT;
-        break;
-      case SEQUEL_KEYWORD_INSERT:
-        st->stmt_kind = SEQUEL_SYNTAX_INSERT_STATEMENT;
-        break;
-      case SEQUEL_KEYWORD_UPDATE:
-        st->stmt_kind = SEQUEL_SYNTAX_UPDATE_STATEMENT;
-        break;
-      case SEQUEL_KEYWORD_DELETE:
-        st->stmt_kind = SEQUEL_SYNTAX_DELETE_STATEMENT;
-        break;
-      case SEQUEL_KEYWORD_MERGE:
-        st->stmt_kind = SEQUEL_SYNTAX_MERGE_STATEMENT;
-        break;
-      case SEQUEL_KEYWORD_DROP:
-        st->stmt_kind = SEQUEL_SYNTAX_DROP_STATEMENT;
-        break;
-      case SEQUEL_KEYWORD_WITH:
-        st->stmt_kind = SEQUEL_SYNTAX_STATEMENT;
-        break;
-      default:
-        break;
+    if (token->keyword_id == SEQUEL_KEYWORD_WITH) {
+      st->stmt_kind = SEQUEL_SYNTAX_STATEMENT;
+    } else {
+      sequel_syntax_kind_t kind = sequel_keyword_statement_kind(token->keyword_id);
+      if (kind != SEQUEL_SYNTAX_UNKNOWN_STATEMENT)
+        st->stmt_kind = kind;
     }
   }
 }
