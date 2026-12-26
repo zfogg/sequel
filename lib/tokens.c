@@ -139,4 +139,33 @@ int sequel_keyword_uses_comma_separated_list(uint32_t keyword) {
 
 int sequel_keyword_ends_case_branch(uint32_t keyword) { return keyword == SEQUEL_KEYWORD_WHEN || keyword == SEQUEL_KEYWORD_ELSE || keyword == SEQUEL_KEYWORD_END; }
 
+sequel_syntax_kind_t sequel_keyword_statement_kind(uint32_t keyword_id) {
+  switch (keyword_id) {
+  case SEQUEL_KEYWORD_SELECT:
+    return SEQUEL_SYNTAX_SELECT_STATEMENT;
+  case SEQUEL_KEYWORD_INSERT:
+    return SEQUEL_SYNTAX_INSERT_STATEMENT;
+  case SEQUEL_KEYWORD_UPDATE:
+    return SEQUEL_SYNTAX_UPDATE_STATEMENT;
+  case SEQUEL_KEYWORD_DELETE:
+    return SEQUEL_SYNTAX_DELETE_STATEMENT;
+  case SEQUEL_KEYWORD_MERGE:
+    return SEQUEL_SYNTAX_MERGE_STATEMENT;
+  case SEQUEL_KEYWORD_EXPLAIN:
+    return SEQUEL_SYNTAX_EXPLAIN_STATEMENT;
+  case SEQUEL_KEYWORD_CREATE:
+    return SEQUEL_SYNTAX_CREATE_STATEMENT;
+  case SEQUEL_KEYWORD_ALTER:
+    return SEQUEL_SYNTAX_ALTER_STATEMENT;
+  case SEQUEL_KEYWORD_DROP:
+    return SEQUEL_SYNTAX_DROP_STATEMENT;
+  case SEQUEL_KEYWORD_BEGIN:
+  case SEQUEL_KEYWORD_COMMIT:
+  case SEQUEL_KEYWORD_ROLLBACK:
+    return SEQUEL_SYNTAX_TRANSACTION_STATEMENT;
+  default:
+    return SEQUEL_SYNTAX_UNKNOWN_STATEMENT;
+  }
+}
+
 #include "analysis/token_rules.c"
