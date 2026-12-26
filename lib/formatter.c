@@ -444,7 +444,7 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
         indent = paren_depth + case_depth * 2 - 1;
       if (!sequel_format_append_line_start(&data, &length, &capacity, indent))
         goto no_memory;
-      if ((select_start && !distinct_on_group && !sequel_formatter_select_fits_inline(source, tokens, i, token_count, indent * SQL_INDENT_LEN)) ||
+      if ((select_start && !distinct_on_group && !sequel_formatter_select_fits_inline(source, tokens, i, token_count, indent * (size_t)SEQUEL_SQL_FORMAT_INDENT_SIZE)) ||
           (sequel_formatter_is_clause_header(token->keyword_id) && !select_start && !upsert_on && !window_boundary))
         pending_clause_body = true;
     }
@@ -520,8 +520,8 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
     bool no_space_before = sequel_formatter_no_space_before_punctuation(text, text_length, punctuation);
     if (text_length == 1 && text[0] == ':')
       no_space_before = true;
-    if (text_length && (text[0] == '>' || text[0] == '<' || text[0] == '=' || text[0] == '+' || text[0] == '-') && length && data[length - 1] != ' ' && data[length - 1] != '\n' &&
-        !sequel_format_append_space(&data, &length, &capacity))
+    if (text_length && (text[0] == '>' || text[0] == '<' || text[0] == '=' || text[0] == '+' || text[0] == '-') && length && data[length - 1] != ' ' && data[length - 1] != '\t' &&
+        data[length - 1] != '\n' && !sequel_format_append_space(&data, &length, &capacity))
       goto no_memory;
     if (text_length == 1 && text[0] == '(' && previous == SEQUEL_TOKEN_KEYWORD && !(previous_token && sequel_formatter_token_is_word(source, previous_token, "VALUES")))
       no_space_before = false;
@@ -561,7 +561,7 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
     bool adjacent_string_newline = previous_token && previous_token->kind == SEQUEL_TOKEN_STRING && token->kind == SEQUEL_TOKEN_STRING &&
                                    memchr(source.data + previous_token->range.end, '\n', token->range.start - previous_token->range.end);
     if (sequel_token_is_operator(token) && !range_colon && !no_space_after_previous && !sequel_formatter_compact_json_operator(token, source, data, length) && !cast_operator && !range_colon &&
-        length && data[length - 1] != ' ' && data[length - 1] != '\n' && !sequel_format_append_space(&data, &length, &capacity))
+        length && data[length - 1] != ' ' && data[length - 1] != '\t' && data[length - 1] != '\n' && !sequel_format_append_space(&data, &length, &capacity))
       goto no_memory;
     if (!cast_operator && !range_colon && !after_cast_operator && !after_range_colon && !no_space_before && (!no_space_after_previous || question_after_equals) &&
         (sequel_token_kind_is_word(previous) || sequel_token_kind_is_word(token->kind) || question_after_equals) &&
@@ -591,7 +591,7 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
     if (punctuation && text_length == 1 && text[0] == '(' && paren_depth > 0 && paren_depth < 64 &&
         !in_create_table && !in_alter_table && !in_create_index &&
         (clause == SEQUEL_KEYWORD_WHERE || clause == SEQUEL_KEYWORD_HAVING || clause == SEQUEL_KEYWORD_ON)) {
-      int kind = sequel_formatter_group_wrap_kind(source, tokens, i, token_count, paren_depth * SQL_INDENT_LEN);
+      int kind = sequel_formatter_group_wrap_kind(source, tokens, i, token_count, paren_depth * (size_t)SEQUEL_SQL_FORMAT_INDENT_SIZE);
       if (kind != SEQUEL_WRAP_NONE) {
         wrap_stack[paren_depth] = kind;
         if (!sequel_format_append_line_start(&data, &length, &capacity, paren_depth + 1))

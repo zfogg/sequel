@@ -31,16 +31,23 @@ int sequel_format_append_text(char **data, size_t *length, size_t *capacity, con
 }
 
 int sequel_format_append_space(char **data, size_t *length, size_t *capacity) {
-  return !*length || (*data)[*length - 1] == ' ' || (*data)[*length - 1] == '\n' || sequel_format_append_text(data, length, capacity, " ", 1);
+  return !*length || (*data)[*length - 1] == ' ' || (*data)[*length - 1] == '\t' || (*data)[*length - 1] == '\n' || sequel_format_append_text(data, length, capacity, " ", 1);
 }
 
 int sequel_format_append_line_start(char **data, size_t *length, size_t *capacity, size_t indent) {
-  while (*length && (*data)[*length - 1] == ' ')
+  while (*length && ((*data)[*length - 1] == ' ' || (*data)[*length - 1] == '\t'))
     --*length;
   if (*length && (*data)[*length - 1] != '\n' && !sequel_format_append_text(data, length, capacity, "\n", 1))
     return 0;
-  for (size_t i = 0; i < indent; ++i)
-    if (!sequel_format_append_text(data, length, capacity, SQL_INDENT, SQL_INDENT_LEN))
+  for (size_t i = 0; i < indent; ++i) {
+#if SEQUEL_SQL_FORMAT_INDENT_STYLE_TABS
+    if (!sequel_format_append_text(data, length, capacity, "\t", 1))
       return 0;
+#else
+    for (size_t s = 0; s < (size_t)SEQUEL_SQL_FORMAT_INDENT_SIZE; ++s)
+      if (!sequel_format_append_text(data, length, capacity, " ", 1))
+        return 0;
+#endif
+  }
   return 1;
 }

@@ -10,9 +10,36 @@
 #include <sequel/parser.h>
 #include <sequel/status.h>
 
-/** Single indentation unit emitted by the formatter (2 spaces). */
+/** Number of spaces per indentation level (or visual tab width for width checks). */
+#ifndef SEQUEL_SQL_FORMAT_INDENT_SIZE
+#define SEQUEL_SQL_FORMAT_INDENT_SIZE 2
+#endif
+
+/** Indentation style emitted by the formatter ("spaces" or "tabs"). */
+#ifndef SEQUEL_SQL_FORMAT_INDENT_STYLE
+#define SEQUEL_SQL_FORMAT_INDENT_STYLE "spaces"
+#endif
+
+/** Non-zero when SEQUEL_SQL_FORMAT_INDENT_STYLE is "tabs". */
+#ifndef SEQUEL_SQL_FORMAT_INDENT_STYLE_TABS
+#define SEQUEL_SQL_FORMAT_INDENT_STYLE_TABS 0
+#endif
+
+/** Single indentation unit emitted by the formatter. */
 #ifndef SQL_INDENT
+#if SEQUEL_SQL_FORMAT_INDENT_STYLE_TABS
+#define SQL_INDENT "\t"
+#elif SEQUEL_SQL_FORMAT_INDENT_SIZE == 1
+#define SQL_INDENT " "
+#elif SEQUEL_SQL_FORMAT_INDENT_SIZE == 2
 #define SQL_INDENT "  "
+#elif SEQUEL_SQL_FORMAT_INDENT_SIZE == 4
+#define SQL_INDENT "    "
+#elif SEQUEL_SQL_FORMAT_INDENT_SIZE == 8
+#define SQL_INDENT "        "
+#else
+#define SQL_INDENT "  "
+#endif
 #endif
 #define SQL_INDENT_LEN (sizeof(SQL_INDENT) - 1)
 #define SQL_INDENT2 SQL_INDENT SQL_INDENT

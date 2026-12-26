@@ -118,6 +118,18 @@ int main(void) {
   CHECK(sequel_format(nested_edge_sql, SEQUEL_POSTGRESQL, wrapped, sizeof(wrapped), &length) == SEQUEL_OK);
   CHECK(strstr(wrapped, "SELECT\n" SQL_INDENT3 "coalesce(") != NULL);
 
+  /* Verify compile-time indent defaults/macros match formatted output. */
+  const char *indent_sql = "SELECT a, b FROM t";
+  CHECK(sequel_format(indent_sql, SEQUEL_POSTGRESQL, wrapped, sizeof(wrapped), &length) == SEQUEL_OK);
+#if SEQUEL_SQL_FORMAT_INDENT_STYLE_TABS
+  CHECK(strcmp(SEQUEL_SQL_FORMAT_INDENT_STYLE, "tabs") == 0);
+  CHECK(strcmp(wrapped, "SELECT\n\ta,\n\tb\nFROM t") == 0);
+#else
+  CHECK(strcmp(SEQUEL_SQL_FORMAT_INDENT_STYLE, "spaces") == 0);
+  CHECK(SEQUEL_SQL_FORMAT_INDENT_SIZE > 0);
+  CHECK(strstr(wrapped, "SELECT\n" SQL_INDENT "a,\n" SQL_INDENT "b\nFROM t") != NULL);
+#endif
+
   /* SEQUEL_FORMAT_DEPTH_MAX boundary via sequel_format_tokens: +1 fails with SEQUEL_ERR_LIMIT. */
   size_t over_depth = (size_t)SEQUEL_FORMAT_DEPTH_MAX + 1;
   char *too_deep = malloc(over_depth * 2 + 2);
