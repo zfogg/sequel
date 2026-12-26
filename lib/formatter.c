@@ -336,6 +336,13 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
   bool in_create_index = false;
   bool in_create_table = false;
   bool in_create_table_body = false;
+  sequel_status_t line_status = SEQUEL_OK;
+#define APPEND_LINE_START(ind)                                                                       \
+  do {                                                                                               \
+    line_status = sequel_format_append_line_start(&data, &length, &capacity, (ind));                 \
+    if (line_status != SEQUEL_OK)                                                                    \
+      goto line_error;                                                                               \
+  } while (0)
   bool in_alter_table = false;
   int wrap_stack[64] = {0};
   for (size_t i = 0; i < token_count; ++i) {
@@ -418,8 +425,7 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
                              (sequel_formatter_token_is_word(source, previous_token, "AND") || sequel_formatter_token_is_word(source, previous_token, "OR") ||
                               sequel_formatter_token_is_word(source, previous_token, "NOT"));
     if (pending_clause_body && !upsert_on && !sequel_formatter_is_by_keyword(source, token) && !grouped_condition) {
-      if (!sequel_format_append_line_start(&data, &length, &capacity, paren_depth + 1 + (projection_subquery ? 1 : 0)))
-        goto no_memory;
+      APPEND_LINE_START(paren_depth + 1 + (projection_subquery ? 1 : 0));
       pending_clause_body = false;
     }
     if (select_start || clause_start || upsert_on || window_boundary || condition_operator || concat_wrap || ends_case_branch || nested_case_start || function_case_start || join_modifier) {
@@ -442,8 +448,7 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
         indent = paren_depth + case_depth * 2;
       else if (token->keyword_id == SEQUEL_KEYWORD_END && case_depth)
         indent = paren_depth + case_depth * 2 - 1;
-      if (!sequel_format_append_line_start(&data, &length, &capacity, indent))
-        goto no_memory;
+      APPEND_LINE_START(indent);
       if ((select_start && !distinct_on_group && !sequel_formatter_select_fits_inline(source, tokens, i, token_count, indent * (size_t)SEQUEL_FORMAT_INDENT_SIZE)) ||
           (sequel_formatter_is_clause_header(token->keyword_id) && !select_start && !upsert_on && !window_boundary))
         pending_clause_body = true;
@@ -476,9 +481,8 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
       else if (symbol == '}' && brace_depth)
         --brace_depth;
       if (sequel_formatter_is_close_paren(source, token) && length && data[length - 1] != '\n' &&
-          (query_paren_depth == paren_depth + 1 || (nested_query && paren_depth == 0) || (projection_subquery && paren_depth == 0)) &&
-          !sequel_format_append_line_start(&data, &length, &capacity, projection_subquery ? 1 : (paren_depth ? paren_depth - 1 : 0)))
-        goto no_memory;
+          (query_paren_depth == paren_depth + 1 || (nested_query && paren_depth == 0) || (projection_subquery && paren_depth == 0)))
+        APPEND_LINE_START(projection_subquery ? 1 : (paren_depth ? paren_depth - 1 : 0));
       if (sequel_formatter_is_close_paren(source, token) && query_paren_depth == paren_depth + 1)
         query_paren_depth = 0;
       if (sequel_formatter_is_close_paren(source, token) && cte_paren_depth == paren_depth + 1)
@@ -488,23 +492,23 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
       if (sequel_formatter_is_close_paren(source, token) && projection_subquery && paren_depth == 0)
         projection_subquery = false;
       if (sequel_formatter_is_close_paren(source, token) && window_paren && paren_depth == 0) {
-        if (length && data[length - 1] != '\n' && !sequel_format_append_line_start(&data, &length, &capacity, 1))
-          goto no_memory;
+        if (length && data[length - 1] != '\n')
+          APPEND_LINE_START(1);
         window_paren = false;
       }
       if (sequel_formatter_is_close_paren(source, token) && case_function_count) {
-        if (length && data[length - 1] != '\n' && !sequel_format_append_line_start(&data, &length, &capacity, paren_depth + 1))
-          goto no_memory;
+        if (length && data[length - 1] != '\n')
+          APPEND_LINE_START(paren_depth + 1);
         --case_function_count;
       }
       if (sequel_formatter_is_close_paren(source, token) && in_create_table_body && paren_depth == 0) {
-        if (length && data[length - 1] != '\n' && !sequel_format_append_line_start(&data, &length, &capacity, 0))
-          goto no_memory;
+        if (length && data[length - 1] != '\n')
+          APPEND_LINE_START(0);
         in_create_table_body = false;
       }
       if (sequel_formatter_is_close_paren(source, token) && paren_depth + 1 < 64 && wrap_stack[paren_depth + 1] != SEQUEL_WRAP_NONE) {
-        if (length && data[length - 1] != '\n' && !sequel_format_append_line_start(&data, &length, &capacity, paren_depth + 1))
-          goto no_memory;
+        if (length && data[length - 1] != '\n')
+          APPEND_LINE_START(paren_depth + 1);
         wrap_stack[paren_depth + 1] = SEQUEL_WRAP_NONE;
       }
       if (sequel_formatter_is_close_paren(source, token) && distinct_on_group && paren_depth == 0)
@@ -568,25 +572,21 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
         !(follows_closed_cte && previous == SEQUEL_TOKEN_PUNCTUATION && data[length - 1] == ','))
       if (adjacent_string_newline ? !sequel_format_append_text(&data, &length, &capacity, "\n", 1) : !sequel_format_append_space(&data, &length, &capacity))
         goto no_memory;
-    if (expand_groups && (sequel_formatter_is_open_paren(source, token) || sequel_formatter_is_close_paren(source, token)) &&
-        !sequel_format_append_line_start(&data, &length, &capacity, paren_depth * 4))
-      goto no_memory;
+    if (expand_groups && (sequel_formatter_is_open_paren(source, token) || sequel_formatter_is_close_paren(source, token)))
+      APPEND_LINE_START(paren_depth * 4);
     if (!sequel_format_append_text(&data, &length, &capacity, text, text_length))
       goto no_memory;
     if (punctuation && text_length == 1 && text[0] == '(' && !grouped_condition && sequel_formatter_has_case_before_matching_close(source, tokens, i, token_count)) {
       ++case_function_count;
-      if (!sequel_format_append_line_start(&data, &length, &capacity, paren_depth + 1))
-        goto no_memory;
+      APPEND_LINE_START(paren_depth + 1);
     }
     if (punctuation && text_length == 1 && text[0] == '(' && previous_token && sequel_formatter_token_is_word(source, previous_token, "OVER")) {
       window_paren = true;
-      if (!sequel_format_append_line_start(&data, &length, &capacity, paren_depth + 1))
-        goto no_memory;
+      APPEND_LINE_START(paren_depth + 1);
     }
     if (punctuation && text_length == 1 && text[0] == '(' && in_create_table && !in_create_table_body && paren_depth == 1) {
       in_create_table_body = true;
-      if (!sequel_format_append_line_start(&data, &length, &capacity, 1))
-        goto no_memory;
+      APPEND_LINE_START(1);
     }
     if (punctuation && text_length == 1 && text[0] == '(' && paren_depth > 0 && paren_depth < 64 &&
         !in_create_table && !in_alter_table && !in_create_index &&
@@ -594,21 +594,17 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
       int kind = sequel_formatter_group_wrap_kind(source, tokens, i, token_count, paren_depth * (size_t)SEQUEL_FORMAT_INDENT_SIZE);
       if (kind != SEQUEL_WRAP_NONE) {
         wrap_stack[paren_depth] = kind;
-        if (!sequel_format_append_line_start(&data, &length, &capacity, paren_depth + 1))
-          goto no_memory;
+        APPEND_LINE_START(paren_depth + 1);
       }
     }
     if (sequel_formatter_is_comma(source, token) && bracket_depth == 0 && in_create_table_body && paren_depth == 1) {
-      if (!sequel_format_append_line_start(&data, &length, &capacity, 1))
-        goto no_memory;
+      APPEND_LINE_START(1);
     } else if (sequel_formatter_is_comma(source, token) && bracket_depth == 0 && in_alter_table && paren_depth == 0) {
-      if (!sequel_format_append_line_start(&data, &length, &capacity, 1))
-        goto no_memory;
+      APPEND_LINE_START(1);
     } else if (sequel_formatter_is_comma(source, token) && bracket_depth == 0 && (case_function_count || paren_depth == 0 || paren_depth == query_paren_depth) &&
                (list_clause_context_active || (length >= 2 && data[length - 2] == ')'))) {
       size_t indent = (cte_just_closed || (projection_subquery && length >= 2 && data[length - 2] == ')' && clause != SEQUEL_KEYWORD_VALUES && !case_function_count)) ? 0 : paren_depth + 1;
-      if (!sequel_format_append_line_start(&data, &length, &capacity, indent))
-        goto no_memory;
+      APPEND_LINE_START(indent);
     }
     if (sequel_formatter_is_semicolon(source, token)) {
       bool has_more = false;
@@ -661,9 +657,13 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
   sequel_text_result_free(out);
   *out = (sequel_text_result_t){data, length, capacity, settings->mode};
   return SEQUEL_OK;
+#undef APPEND_LINE_START
 invalid:
   free(data);
   return SEQUEL_ERR_INVALID_ARGUMENT;
+line_error:
+  free(data);
+  return line_status;
 no_memory:
   free(data);
   return SEQUEL_ERR_NOMEM;
