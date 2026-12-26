@@ -190,7 +190,7 @@ static bool sequel_formatter_select_fits_inline(const sequel_source_view_t sourc
   return expr_tokens > 0 && depth == 0;
 }
 
-static int sequel_formatter_group_wrap_kind(const sequel_source_view_t source, const sequel_token_t *tokens, size_t start, size_t count, size_t indent_width) {
+static int sequel_formatter_group_wrap_kind(const sequel_source_view_t source, const sequel_token_t *tokens, size_t start, size_t count, size_t indent_width, bool allow_bool_wrap) {
   size_t depth = 1;
   bool has_direct_bool = false;
   bool has_direct_concat = false;
@@ -244,7 +244,7 @@ static int sequel_formatter_group_wrap_kind(const sequel_source_view_t source, c
   }
   if (depth != 0 || has_nested_clause || has_direct_comma)
     return SEQUEL_WRAP_NONE;
-  if (has_direct_bool && span > 80)
+  if (allow_bool_wrap && has_direct_bool && span > 80)
     return SEQUEL_WRAP_BOOL;
   if (has_direct_concat && span > 80)
     return SEQUEL_WRAP_CONCAT;
@@ -323,7 +323,8 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
   size_t cte_paren_depth = 0;
   bool nested_query = false;
   bool distinct_on_group = false;
-  bool between_pending = false;
+  bool between_stack[64] = {0};
+  bool between_pending_overflow = false;
   bool projection_subquery = false;
   bool window_paren = false;
   bool within_group_paren = false;
@@ -345,6 +346,7 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
   } while (0)
   bool in_alter_table = false;
   int wrap_stack[64] = {0};
+  uint32_t clause_stack[64] = {0};
   for (size_t i = 0; i < token_count; ++i) {
     const sequel_token_t *token = &tokens[i];
     if (token->kind == SEQUEL_TOKEN_EOF)
@@ -395,23 +397,30 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
                         !(token->keyword_id == SEQUEL_KEYWORD_GROUP && previous_token && sequel_formatter_token_is_word(source, previous_token, "WITHIN")) &&
                         !(token->keyword_id == SEQUEL_KEYWORD_ORDER && within_group_paren) && !upsert_on && !values_function && !(token->keyword_id == SEQUEL_KEYWORD_VALUES && paren_depth > 0) &&
                         !(window_paren && (token->keyword_id == SEQUEL_KEYWORD_ORDER || token->keyword_id == SEQUEL_KEYWORD_GROUP));
+    bool *cur_between = paren_depth < 64 ? &between_stack[paren_depth] : &between_pending_overflow;
     bool condition_operator = (sequel_format_is_condition_operator(token, paren_depth, cte_paren_depth) ||
                                (paren_depth > 0 && paren_depth < 64 && wrap_stack[paren_depth] == SEQUEL_WRAP_BOOL &&
                                 keyword && (token->keyword_id == SEQUEL_KEYWORD_AND || token->keyword_id == SEQUEL_KEYWORD_OR))) &&
-                              !between_pending;
+                              !*cur_between;
     bool concat_wrap = paren_depth > 0 && paren_depth < 64 && wrap_stack[paren_depth] == SEQUEL_WRAP_CONCAT &&
                        token->kind == SEQUEL_TOKEN_OPERATOR && token->range.end == token->range.start + 2 &&
                        source.data[token->range.start] == '|' && source.data[token->range.start + 1] == '|';
     if (keyword && token->keyword_id == SEQUEL_KEYWORD_BETWEEN)
-      between_pending = true;
-    else if (keyword && token->keyword_id == SEQUEL_KEYWORD_AND && between_pending)
-      between_pending = false;
+      *cur_between = true;
+    else if (keyword && token->keyword_id == SEQUEL_KEYWORD_AND && *cur_between)
+      *cur_between = false;
     bool select_start = keyword && token->keyword_id == SEQUEL_KEYWORD_SELECT;
-    if (select_start && i + 1 < token_count) {
+    if (select_start) {
+      distinct_on_group = false;
       size_t next = i + 1;
       while (next < token_count && tokens[next].kind == SEQUEL_TOKEN_WHITESPACE)
         ++next;
-      distinct_on_group = next < token_count && sequel_formatter_token_is_word(source, &tokens[next], "DISTINCT");
+      if (next < token_count && sequel_formatter_token_is_word(source, &tokens[next], "DISTINCT")) {
+        size_t after_distinct = next + 1;
+        while (after_distinct < token_count && tokens[after_distinct].kind == SEQUEL_TOKEN_WHITESPACE)
+          ++after_distinct;
+        distinct_on_group = after_distinct < token_count && sequel_formatter_token_is_word(source, &tokens[after_distinct], "ON");
+      }
     }
     bool nested_case_start = keyword && token->keyword_id == SEQUEL_KEYWORD_CASE && previous_token && previous_token->kind == SEQUEL_TOKEN_KEYWORD && previous_token->keyword_id == SEQUEL_KEYWORD_THEN;
     bool function_case_start = keyword && token->keyword_id == SEQUEL_KEYWORD_CASE && previous_token && sequel_token_is_single_punctuation(previous_token) &&
@@ -458,6 +467,9 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
         projection_subquery = true;
       if (sequel_formatter_is_open_paren(source, token) && previous_token && sequel_formatter_token_is_word(source, previous_token, "AS"))
         cte_paren_depth = paren_depth + 1;
+      size_t prev_paren_depth = paren_depth;
+      if (sequel_formatter_is_open_paren(source, token) && prev_paren_depth < 64)
+        clause_stack[prev_paren_depth] = clause;
       sequel_formatter_update_parenthesis_depth(source, token, &paren_depth);
       char symbol = source.data[token->range.start];
       if (symbol == '(' && previous_token && sequel_formatter_token_is_word(source, previous_token, "GROUP")) {
@@ -506,11 +518,15 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
           APPEND_LINE_START(0);
         in_create_table_body = false;
       }
-      if (sequel_formatter_is_close_paren(source, token) && paren_depth + 1 < 64 && wrap_stack[paren_depth + 1] != SEQUEL_WRAP_NONE) {
+      if (sequel_formatter_is_close_paren(source, token) && prev_paren_depth > 0 && prev_paren_depth < 64)
+        between_stack[prev_paren_depth] = false;
+      if (sequel_formatter_is_close_paren(source, token) && prev_paren_depth > 0 && prev_paren_depth < 64 && wrap_stack[prev_paren_depth] != SEQUEL_WRAP_NONE) {
         if (length && data[length - 1] != '\n')
-          APPEND_LINE_START(paren_depth + 1);
-        wrap_stack[paren_depth + 1] = SEQUEL_WRAP_NONE;
+          APPEND_LINE_START(prev_paren_depth);
+        wrap_stack[prev_paren_depth] = SEQUEL_WRAP_NONE;
       }
+      if (sequel_formatter_is_close_paren(source, token) && prev_paren_depth > 0 && paren_depth < 64)
+        clause = clause_stack[paren_depth];
       if (sequel_formatter_is_close_paren(source, token) && distinct_on_group && paren_depth == 0)
         pending_clause_body = true;
     }
@@ -572,8 +588,10 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
         !(follows_closed_cte && previous == SEQUEL_TOKEN_PUNCTUATION && data[length - 1] == ','))
       if (adjacent_string_newline ? !sequel_format_append_text(&data, &length, &capacity, "\n", 1) : !sequel_format_append_space(&data, &length, &capacity))
         goto no_memory;
-    if (expand_groups && (sequel_formatter_is_open_paren(source, token) || sequel_formatter_is_close_paren(source, token)))
-      APPEND_LINE_START(paren_depth * 4);
+    if (expand_groups && (sequel_formatter_is_open_paren(source, token) || sequel_formatter_is_close_paren(source, token))) {
+      size_t expand_indent = paren_depth <= (size_t)SEQUEL_FORMAT_DEPTH_MAX / 4 ? paren_depth * 4 : (size_t)SEQUEL_FORMAT_DEPTH_MAX;
+      APPEND_LINE_START(expand_indent);
+    }
     if (!sequel_format_append_text(&data, &length, &capacity, text, text_length))
       goto no_memory;
     if (punctuation && text_length == 1 && text[0] == '(' && !grouped_condition && sequel_formatter_has_case_before_matching_close(source, tokens, i, token_count)) {
@@ -588,10 +606,21 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
       in_create_table_body = true;
       APPEND_LINE_START(1);
     }
-    if (punctuation && text_length == 1 && text[0] == '(' && paren_depth > 0 && paren_depth < 64 &&
+    if (!expand_groups && punctuation && text_length == 1 && text[0] == '(' && paren_depth > 0 && paren_depth < 64 &&
         !in_create_table && !in_alter_table && !in_create_index &&
         (clause == SEQUEL_KEYWORD_WHERE || clause == SEQUEL_KEYWORD_HAVING || clause == SEQUEL_KEYWORD_ON)) {
-      int kind = sequel_formatter_group_wrap_kind(source, tokens, i, token_count, paren_depth * (size_t)SEQUEL_FORMAT_INDENT_SIZE);
+      bool allow_bool_wrap = !previous_token || !sequel_token_kind_is_word(previous_token->kind) ||
+                             sequel_formatter_token_is_word(source, previous_token, "AND") ||
+                             sequel_formatter_token_is_word(source, previous_token, "OR") ||
+                             sequel_formatter_token_is_word(source, previous_token, "NOT") ||
+                             sequel_formatter_token_is_word(source, previous_token, "WHERE") ||
+                             sequel_formatter_token_is_word(source, previous_token, "HAVING") ||
+                             sequel_formatter_token_is_word(source, previous_token, "ON");
+      size_t col = 0;
+      size_t before_paren = length >= text_length ? length - text_length : 0;
+      for (size_t pos = before_paren; pos > 0 && data[pos - 1] != '\n'; --pos)
+        ++col;
+      int kind = sequel_formatter_group_wrap_kind(source, tokens, i, token_count, col, allow_bool_wrap);
       if (kind != SEQUEL_WRAP_NONE) {
         wrap_stack[paren_depth] = kind;
         APPEND_LINE_START(paren_depth + 1);

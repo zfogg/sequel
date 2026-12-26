@@ -35,16 +35,20 @@ int sequel_format_append_space(char **data, size_t *length, size_t *capacity) {
   return !*length || (*data)[*length - 1] == ' ' || (*data)[*length - 1] == '\t' || (*data)[*length - 1] == '\n' || sequel_format_append_text(data, length, capacity, " ", 1);
 }
 
+_Static_assert(SEQUEL_FORMAT_INDENT_SIZE > 0, "SEQUEL_FORMAT_INDENT_SIZE must be positive");
+
 sequel_status_t sequel_format_append_line_start(char **data, size_t *length, size_t *capacity, size_t indent) {
-  while (*length && ((*data)[*length - 1] == ' ' || (*data)[*length - 1] == '\t'))
-    --*length;
-  if (*length && (*data)[*length - 1] != '\n' && !sequel_format_append_text(data, length, capacity, "\n", 1))
-    return SEQUEL_ERR_NOMEM;
   if (indent > (size_t)SEQUEL_FORMAT_DEPTH_MAX)
     return SEQUEL_ERR_LIMIT;
+  if (indent > SIZE_MAX / (size_t)SEQUEL_FORMAT_INDENT_SIZE)
+    return SEQUEL_ERR_OVERFLOW;
+  while (*length && ((*data)[*length - 1] == ' ' || (*data)[*length - 1] == '\t'))
+    --*length;
+  if (*data)
+    (*data)[*length] = 0;
+  if (*length && (*data)[*length - 1] != '\n' && !sequel_format_append_text(data, length, capacity, "\n", 1))
+    return SEQUEL_ERR_NOMEM;
   if (indent > 0) {
-    if (indent > SIZE_MAX / (size_t)SEQUEL_FORMAT_INDENT_SIZE)
-      return SEQUEL_ERR_OVERFLOW;
     size_t total = indent * (size_t)SEQUEL_FORMAT_INDENT_SIZE;
     char ch = SEQUEL_FORMAT_INDENT_STYLE_TABS ? '\t' : ' ';
     char stack_buf[256];
