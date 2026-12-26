@@ -62,8 +62,7 @@ int main(void) {
       "AND strpos(lower(display_name), lower(:search::text)) > 0) "
       "OR lower(display_name || '#' || lpad(public_tag::text, greatest(6, length(public_tag::text)), '0')) = lower(:search::text)))";
   const char *search_expected =
-      "SELECT\n"
-      "  1\n"
+      "SELECT 1\n"
       "FROM ranked\n"
       "WHERE\n"
       "  (:search::text = '' AND rank IS NOT NULL)\n"
@@ -91,9 +90,15 @@ int main(void) {
 
   /* Short parenthesized conditions stay compact. */
   const char *short_sql = "SELECT 1 FROM t WHERE (a = 1 AND b = 2) OR (c = 3 AND d = 4)";
-  const char *short_expected = "SELECT\n  1\nFROM t\nWHERE\n  (a = 1 AND b = 2)\n  OR (c = 3 AND d = 4)";
+  const char *short_expected = "SELECT 1\nFROM t\nWHERE\n  (a = 1 AND b = 2)\n  OR (c = 3 AND d = 4)";
   CHECK(sequel_format(short_sql, SEQUEL_POSTGRESQL, wrapped, sizeof(wrapped), &length) == SEQUEL_OK);
   CHECK(strcmp(wrapped, short_expected) == 0);
+
+  /* Long single-expression SELECT overflows to the next indented line. */
+  const char *long_select_sql =
+      "SELECT coalesce(very_long_column_name_one, very_long_column_name_two, very_long_column_name_three) AS result_value FROM t";
+  CHECK(sequel_format(long_select_sql, SEQUEL_POSTGRESQL, wrapped, sizeof(wrapped), &length) == SEQUEL_OK);
+  CHECK(strncmp(wrapped, "SELECT\n  ", 9) == 0);
 
   /* SEQUEL_FORMAT_DEPTH_MAX boundary via sequel_format_tokens: +1 fails with SEQUEL_ERR_LIMIT. */
   size_t over_depth = (size_t)SEQUEL_FORMAT_DEPTH_MAX + 1;

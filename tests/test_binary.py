@@ -193,8 +193,7 @@ class BinaryTests(unittest.TestCase):
             b"OR lower(display_name || '#' || lpad(public_tag::text, greatest(6, length(public_tag::text)), '0')) = lower(:search::text)))"
         )
         expected = (
-            b"SELECT\n"
-            b"  1\n"
+            b"SELECT 1\n"
             b"FROM ranked\n"
             b"WHERE\n"
             b"  (:search::text = '' AND rank IS NOT NULL)\n"
@@ -226,7 +225,7 @@ class BinaryTests(unittest.TestCase):
         self.assertEqual(out.returncode, 0)
         self.assertEqual(
             out.stdout,
-            b"SELECT\n  1\nFROM t\nWHERE\n  (a = 1 AND b = 2)\n  OR (c = 3 AND d = 4)",
+            b"SELECT 1\nFROM t\nWHERE\n  (a = 1 AND b = 2)\n  OR (c = 3 AND d = 4)",
         )
         between = (
             b"SELECT 1 FROM t WHERE (created_at BETWEEN '2026-01-01'::timestamptz "
@@ -243,7 +242,7 @@ class BinaryTests(unittest.TestCase):
         )
         out = run("format", "--dialect", "postgresql", sql=with_select)
         self.assertEqual(out.returncode, 0)
-        self.assertIn(b"SELECT\n", out.stdout)
+        self.assertIn(b"SELECT 1\n", out.stdout)
         with_commas = (
             b"SELECT 1 FROM t WHERE lower(coalesce(display_name || '#' || public_tag::text, "
             b"'unknown_player_name_placeholder_value')) = lower(:search::text)"
@@ -251,6 +250,16 @@ class BinaryTests(unittest.TestCase):
         out_commas = run("format", "--dialect", "postgresql", sql=with_commas)
         self.assertEqual(out_commas.returncode, 0)
         self.assertIn(b"coalesce(display_name || '#' || public_tag::text, 'unknown_player_name_placeholder_value')", out_commas.stdout)
+
+    def test_select_inline_vs_wrapped_width_limit(self):
+        short_select = run("format", "--dialect", "postgresql", sql=b"SELECT 1 FROM t")
+        self.assertEqual(short_select.returncode, 0)
+        self.assertEqual(short_select.stdout, b"SELECT 1\nFROM t")
+
+        long_expr = b"coalesce(very_long_column_name_one, very_long_column_name_two, very_long_column_name_three) AS result_value"
+        long_select = run("format", "--dialect", "postgresql", sql=b"SELECT " + long_expr + b" FROM t")
+        self.assertEqual(long_select.returncode, 0)
+        self.assertTrue(long_select.stdout.startswith(b"SELECT\n  "))
 
     def test_format_depth_limit(self):
         deep = b"(" * 4097 + b"1" + b")" * 4097

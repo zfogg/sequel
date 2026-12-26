@@ -148,6 +148,46 @@ enum {
   SEQUEL_WRAP_CONCAT = 2,
 };
 
+static bool sequel_formatter_select_fits_inline(const sequel_source_view_t source, const sequel_token_t *tokens, size_t start, size_t count) {
+  size_t depth = 0;
+  size_t span = tokens[start].range.end - tokens[start].range.start;
+  size_t prev_end = tokens[start].range.end;
+  size_t expr_tokens = 0;
+  for (size_t i = start + 1; i < count; ++i) {
+    const sequel_token_t *tok = &tokens[i];
+    if (tok->kind == SEQUEL_TOKEN_EOF)
+      break;
+    if (tok->kind == SEQUEL_TOKEN_WHITESPACE) {
+      if (tok->range.start == prev_end)
+        span += 1;
+      prev_end = tok->range.end;
+      continue;
+    }
+    if (sequel_token_kind_is_comment(tok->kind))
+      return false;
+    if (depth == 0) {
+      if (sequel_formatter_is_semicolon(source, tok) || sequel_formatter_is_close_paren(source, tok))
+        break;
+      if (sequel_token_is_clause_keyword(tok) && tok->keyword_id != SEQUEL_KEYWORD_SELECT)
+        break;
+      if (sequel_formatter_is_comma(source, tok))
+        return false;
+    }
+    if (tok->kind == SEQUEL_TOKEN_KEYWORD && (tok->keyword_id == SEQUEL_KEYWORD_SELECT || tok->keyword_id == SEQUEL_KEYWORD_CASE))
+      return false;
+    if (sequel_formatter_is_open_paren(source, tok))
+      ++depth;
+    else if (sequel_formatter_is_close_paren(source, tok) && depth)
+      --depth;
+    span += tok->range.end - tok->range.start;
+    prev_end = tok->range.end;
+    ++expr_tokens;
+    if (span > 80)
+      return false;
+  }
+  return expr_tokens > 0 && depth == 0;
+}
+
 static int sequel_formatter_group_wrap_kind(const sequel_source_view_t source, const sequel_token_t *tokens, size_t start, size_t count) {
   size_t depth = 1;
   bool has_direct_bool = false;
@@ -400,7 +440,8 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
         indent = paren_depth + case_depth * 2 - 1;
       if (!sequel_format_append_line_start(&data, &length, &capacity, indent))
         goto no_memory;
-      if ((select_start && !distinct_on_group) || (sequel_formatter_is_clause_header(token->keyword_id) && !upsert_on && !window_boundary))
+      if ((select_start && !distinct_on_group && !sequel_formatter_select_fits_inline(source, tokens, i, token_count)) ||
+          (sequel_formatter_is_clause_header(token->keyword_id) && !select_start && !upsert_on && !window_boundary))
         pending_clause_body = true;
     }
     if (sequel_token_is_single_punctuation(token)) {
