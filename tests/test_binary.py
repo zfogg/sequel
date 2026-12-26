@@ -261,6 +261,17 @@ class BinaryTests(unittest.TestCase):
         self.assertEqual(long_select.returncode, 0)
         self.assertTrue(long_select.stdout.startswith(b"SELECT\n  "))
 
+        edge_select = b"SELECT coalesce(alpha_beta_gamma_delta_eps_zeta_eta_theta_iota_kappa_ab, 1) AS x"
+        self.assertEqual(len(edge_select), 80)
+        top_level = run("format", "--dialect", "postgresql", sql=edge_select)
+        self.assertEqual(top_level.returncode, 0)
+        self.assertTrue(top_level.stdout.startswith(b"SELECT coalesce("))
+
+        nested = b"SELECT 1 FROM t WHERE EXISTS (SELECT 1 FROM u WHERE EXISTS (" + edge_select + b"))"
+        nested_out = run("format", "--dialect", "postgresql", sql=nested)
+        self.assertEqual(nested_out.returncode, 0)
+        self.assertIn(b"SELECT\n      coalesce(", nested_out.stdout)
+
     def test_format_depth_limit(self):
         deep = b"(" * 4097 + b"1" + b")" * 4097
         result = run("format", "--dialect", "postgresql", sql=deep)

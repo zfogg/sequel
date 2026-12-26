@@ -100,6 +100,19 @@ int main(void) {
   CHECK(sequel_format(long_select_sql, SEQUEL_POSTGRESQL, wrapped, sizeof(wrapped), &length) == SEQUEL_OK);
   CHECK(strncmp(wrapped, "SELECT\n  ", 9) == 0);
 
+  /* Indentation width counts toward the 80-column limit:
+   * 80-char SELECT stays inline at indent 0 (col 80), wraps at indent 2 (col 84). */
+  const char *edge_select_sql =
+      "SELECT coalesce(alpha_beta_gamma_delta_eps_zeta_eta_theta_iota_kappa_ab, 1) AS x";
+  CHECK(strlen(edge_select_sql) == 80);
+  CHECK(sequel_format(edge_select_sql, SEQUEL_POSTGRESQL, wrapped, sizeof(wrapped), &length) == SEQUEL_OK);
+  CHECK(strncmp(wrapped, "SELECT coalesce(", 16) == 0);
+  const char *nested_edge_sql =
+      "SELECT 1 FROM t WHERE EXISTS (SELECT 1 FROM u WHERE EXISTS ("
+      "SELECT coalesce(alpha_beta_gamma_delta_eps_zeta_eta_theta_iota_kappa_ab, 1) AS x))";
+  CHECK(sequel_format(nested_edge_sql, SEQUEL_POSTGRESQL, wrapped, sizeof(wrapped), &length) == SEQUEL_OK);
+  CHECK(strstr(wrapped, "SELECT\n      coalesce(") != NULL);
+
   /* SEQUEL_FORMAT_DEPTH_MAX boundary via sequel_format_tokens: +1 fails with SEQUEL_ERR_LIMIT. */
   size_t over_depth = (size_t)SEQUEL_FORMAT_DEPTH_MAX + 1;
   char *too_deep = malloc(over_depth * 2 + 2);

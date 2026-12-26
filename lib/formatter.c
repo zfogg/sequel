@@ -179,6 +179,8 @@ static bool sequel_formatter_select_fits_inline(const sequel_source_view_t sourc
       ++depth;
     else if (sequel_formatter_is_close_paren(source, tok) && depth)
       --depth;
+    if (tok->range.start > prev_end)
+      span += 1;
     span += tok->range.end - tok->range.start;
     prev_end = tok->range.end;
     ++expr_tokens;
@@ -209,6 +211,8 @@ static int sequel_formatter_group_wrap_kind(const sequel_source_view_t source, c
     }
     if (sequel_token_kind_is_comment(tok->kind))
       return SEQUEL_WRAP_NONE;
+    if (tok->range.start > prev_end)
+      span += 1;
     span += tok->range.end - tok->range.start;
     prev_end = tok->range.end;
     if (sequel_formatter_is_open_paren(source, tok)) {
