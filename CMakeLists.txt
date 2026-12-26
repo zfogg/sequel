@@ -47,18 +47,18 @@ set(SEQUEL_FORMAT_DEPTH_MAX 4096 CACHE STRING "Maximum parenthesis nesting depth
 if(NOT SEQUEL_FORMAT_DEPTH_MAX MATCHES "^[1-9][0-9]*$")
   message(FATAL_ERROR "SEQUEL_FORMAT_DEPTH_MAX must be a positive integer")
 endif()
-set(SEQUEL_SQL_FORMAT_INDENT_SIZE 2 CACHE STRING "Number of spaces per indentation level (or visual tab width)")
-if(NOT SEQUEL_SQL_FORMAT_INDENT_SIZE MATCHES "^[1-9][0-9]*$")
-  message(FATAL_ERROR "SEQUEL_SQL_FORMAT_INDENT_SIZE must be a positive integer")
+set(SEQUEL_FORMAT_INDENT_SIZE 2 CACHE STRING "Number of spaces per indentation level (or visual tab width)")
+if(NOT SEQUEL_FORMAT_INDENT_SIZE MATCHES "^[1-9][0-9]*$")
+  message(FATAL_ERROR "SEQUEL_FORMAT_INDENT_SIZE must be a positive integer")
 endif()
-set(SEQUEL_SQL_FORMAT_INDENT_STYLE "spaces" CACHE STRING "Indentation style for the SQL formatter (spaces or tabs)")
-set_property(CACHE SEQUEL_SQL_FORMAT_INDENT_STYLE PROPERTY STRINGS spaces tabs)
-if(SEQUEL_SQL_FORMAT_INDENT_STYLE STREQUAL "spaces")
+set(SEQUEL_FORMAT_INDENT_STYLE "spaces" CACHE STRING "Indentation style for the SQL formatter (spaces or tabs)")
+set_property(CACHE SEQUEL_FORMAT_INDENT_STYLE PROPERTY STRINGS spaces tabs)
+if(SEQUEL_FORMAT_INDENT_STYLE STREQUAL "spaces")
   set(_sequel_indent_style_tabs 0)
-elseif(SEQUEL_SQL_FORMAT_INDENT_STYLE STREQUAL "tabs")
+elseif(SEQUEL_FORMAT_INDENT_STYLE STREQUAL "tabs")
   set(_sequel_indent_style_tabs 1)
 else()
-  message(FATAL_ERROR "SEQUEL_SQL_FORMAT_INDENT_STYLE must be 'spaces' or 'tabs'")
+  message(FATAL_ERROR "SEQUEL_FORMAT_INDENT_STYLE must be 'spaces' or 'tabs'")
 endif()
 option(SEQUEL_STATIC_CLI "Statically link the CLI engine and Windows CRT (Linux also links libc statically)" OFF)
 if(SEQUEL_STATIC_CLI AND BUILD_SHARED_LIBS)
@@ -179,9 +179,9 @@ target_include_directories(sequel PUBLIC
 target_link_libraries(sequel PRIVATE ${SEQUEL_UTF8PROC_TARGET})
 target_compile_definitions(sequel PUBLIC
   SEQUEL_FORMAT_DEPTH_MAX=${SEQUEL_FORMAT_DEPTH_MAX}
-  SEQUEL_SQL_FORMAT_INDENT_SIZE=${SEQUEL_SQL_FORMAT_INDENT_SIZE}
-  SEQUEL_SQL_FORMAT_INDENT_STYLE="${SEQUEL_SQL_FORMAT_INDENT_STYLE}"
-  SEQUEL_SQL_FORMAT_INDENT_STYLE_TABS=${_sequel_indent_style_tabs})
+  SEQUEL_FORMAT_INDENT_SIZE=${SEQUEL_FORMAT_INDENT_SIZE}
+  SEQUEL_FORMAT_INDENT_STYLE="${SEQUEL_FORMAT_INDENT_STYLE}"
+  SEQUEL_FORMAT_INDENT_STYLE_TABS=${_sequel_indent_style_tabs})
 set_target_properties(sequel PROPERTIES POSITION_INDEPENDENT_CODE ON
   VERSION ${PROJECT_VERSION} SOVERSION 0)
 

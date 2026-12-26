@@ -444,7 +444,7 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
         indent = paren_depth + case_depth * 2 - 1;
       if (!sequel_format_append_line_start(&data, &length, &capacity, indent))
         goto no_memory;
-      if ((select_start && !distinct_on_group && !sequel_formatter_select_fits_inline(source, tokens, i, token_count, indent * (size_t)SEQUEL_SQL_FORMAT_INDENT_SIZE)) ||
+      if ((select_start && !distinct_on_group && !sequel_formatter_select_fits_inline(source, tokens, i, token_count, indent * (size_t)SEQUEL_FORMAT_INDENT_SIZE)) ||
           (sequel_formatter_is_clause_header(token->keyword_id) && !select_start && !upsert_on && !window_boundary))
         pending_clause_body = true;
     }
@@ -591,7 +591,7 @@ static sequel_status_t format_lexed(const sequel_lexed_document_t *lexed, const 
     if (punctuation && text_length == 1 && text[0] == '(' && paren_depth > 0 && paren_depth < 64 &&
         !in_create_table && !in_alter_table && !in_create_index &&
         (clause == SEQUEL_KEYWORD_WHERE || clause == SEQUEL_KEYWORD_HAVING || clause == SEQUEL_KEYWORD_ON)) {
-      int kind = sequel_formatter_group_wrap_kind(source, tokens, i, token_count, paren_depth * (size_t)SEQUEL_SQL_FORMAT_INDENT_SIZE);
+      int kind = sequel_formatter_group_wrap_kind(source, tokens, i, token_count, paren_depth * (size_t)SEQUEL_FORMAT_INDENT_SIZE);
       if (kind != SEQUEL_WRAP_NONE) {
         wrap_stack[paren_depth] = kind;
         if (!sequel_format_append_line_start(&data, &length, &capacity, paren_depth + 1))

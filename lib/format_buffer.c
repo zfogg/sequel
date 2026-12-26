@@ -40,11 +40,11 @@ int sequel_format_append_line_start(char **data, size_t *length, size_t *capacit
   if (*length && (*data)[*length - 1] != '\n' && !sequel_format_append_text(data, length, capacity, "\n", 1))
     return 0;
   for (size_t i = 0; i < indent; ++i) {
-#if SEQUEL_SQL_FORMAT_INDENT_STYLE_TABS
+#if SEQUEL_FORMAT_INDENT_STYLE_TABS
     if (!sequel_format_append_text(data, length, capacity, "\t", 1))
       return 0;
 #else
-    for (size_t s = 0; s < (size_t)SEQUEL_SQL_FORMAT_INDENT_SIZE; ++s)
+    for (size_t s = 0; s < (size_t)SEQUEL_FORMAT_INDENT_SIZE; ++s)
       if (!sequel_format_append_text(data, length, capacity, " ", 1))
         return 0;
 #endif

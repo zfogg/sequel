@@ -121,12 +121,12 @@ int main(void) {
   /* Verify compile-time indent defaults/macros match formatted output. */
   const char *indent_sql = "SELECT a, b FROM t";
   CHECK(sequel_format(indent_sql, SEQUEL_POSTGRESQL, wrapped, sizeof(wrapped), &length) == SEQUEL_OK);
-#if SEQUEL_SQL_FORMAT_INDENT_STYLE_TABS
-  CHECK(strcmp(SEQUEL_SQL_FORMAT_INDENT_STYLE, "tabs") == 0);
+#if SEQUEL_FORMAT_INDENT_STYLE_TABS
+  CHECK(strcmp(SEQUEL_FORMAT_INDENT_STYLE, "tabs") == 0);
   CHECK(strcmp(wrapped, "SELECT\n\ta,\n\tb\nFROM t") == 0);
 #else
-  CHECK(strcmp(SEQUEL_SQL_FORMAT_INDENT_STYLE, "spaces") == 0);
-  CHECK(SEQUEL_SQL_FORMAT_INDENT_SIZE > 0);
+  CHECK(strcmp(SEQUEL_FORMAT_INDENT_STYLE, "spaces") == 0);
+  CHECK(SEQUEL_FORMAT_INDENT_SIZE > 0);
   CHECK(strstr(wrapped, "SELECT\n" SQL_INDENT "a,\n" SQL_INDENT "b\nFROM t") != NULL);
 #endif
 
