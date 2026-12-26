@@ -54,5 +54,66 @@ int main(void) {
   CHECK(sequel_format(expanded, SEQUEL_POSTGRESQL, NULL, 0, &length) == SEQUEL_OK);
   CHECK(length == required);
   free(expanded);
+
+  /* Nested parenthesized WHERE condition + concat chain wrapping. */
+  const char *search_sql =
+      "SELECT 1 FROM ranked WHERE (:search::text = '' AND rank IS NOT NULL) "
+      "OR (:search::text <> '' AND ((position('#' IN :search::text) = 0 "
+      "AND strpos(lower(display_name), lower(:search::text)) > 0) "
+      "OR lower(display_name || '#' || lpad(public_tag::text, greatest(6, length(public_tag::text)), '0')) = lower(:search::text)))";
+  const char *search_expected =
+      "SELECT\n"
+      "  1\n"
+      "FROM ranked\n"
+      "WHERE\n"
+      "  (:search::text = '' AND rank IS NOT NULL)\n"
+      "  OR (\n"
+      "    :search::text <> ''\n"
+      "    AND (\n"
+      "      (\n"
+      "        position('#' IN :search::text) = 0\n"
+      "        AND strpos(lower(display_name), lower(:search::text)) > 0\n"
+      "      )\n"
+      "      OR lower(\n"
+      "        display_name\n"
+      "        || '#'\n"
+      "        || lpad(public_tag::text, greatest(6, length(public_tag::text)), '0')\n"
+      "      ) = lower(:search::text)\n"
+      "    )\n"
+      "  )";
+  char wrapped[1024];
+  CHECK(sequel_format(search_sql, SEQUEL_POSTGRESQL, wrapped, sizeof(wrapped), &length) == SEQUEL_OK);
+  CHECK(length == strlen(search_expected) && strcmp(wrapped, search_expected) == 0);
+  /* Idempotency check. */
+  char wrapped_twice[1024];
+  CHECK(sequel_format(wrapped, SEQUEL_POSTGRESQL, wrapped_twice, sizeof(wrapped_twice), &length) == SEQUEL_OK);
+  CHECK(strcmp(wrapped, wrapped_twice) == 0);
+
+  /* Short parenthesized conditions stay compact. */
+  const char *short_sql = "SELECT 1 FROM t WHERE (a = 1 AND b = 2) OR (c = 3 AND d = 4)";
+  const char *short_expected = "SELECT\n  1\nFROM t\nWHERE\n  (a = 1 AND b = 2)\n  OR (c = 3 AND d = 4)";
+  CHECK(sequel_format(short_sql, SEQUEL_POSTGRESQL, wrapped, sizeof(wrapped), &length) == SEQUEL_OK);
+  CHECK(strcmp(wrapped, short_expected) == 0);
+
+  /* SEQUEL_FORMAT_DEPTH_MAX boundary via sequel_format_tokens: +1 fails with SEQUEL_ERR_LIMIT. */
+  size_t over_depth = (size_t)SEQUEL_FORMAT_DEPTH_MAX + 1;
+  char *too_deep = malloc(over_depth * 2 + 2);
+  CHECK(too_deep);
+  memset(too_deep, '(', over_depth);
+  too_deep[over_depth] = '1';
+  memset(too_deep + over_depth + 1, ')', over_depth);
+  too_deep[over_depth * 2 + 1] = 0;
+  sequel_source_view_t deep_view = {too_deep, over_depth * 2 + 1};
+  sequel_parse_options_t parse_opts;
+  sequel_parse_options_init(&parse_opts);
+  parse_opts.dialect = SEQUEL_POSTGRESQL;
+  sequel_lexed_document_t *deep_lexed = NULL;
+  CHECK(sequel_lex(&deep_view, &parse_opts, NULL, &deep_lexed) == SEQUEL_OK);
+  sequel_text_result_t deep_result = {0};
+  CHECK(sequel_format_tokens(deep_lexed, NULL, &deep_result) == SEQUEL_ERR_LIMIT);
+  CHECK(deep_result.data == NULL && deep_result.length == 0);
+  sequel_text_result_free(&deep_result);
+  sequel_lexed_document_free(deep_lexed);
+  free(too_deep);
   return 0;
 }
