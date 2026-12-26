@@ -35,7 +35,7 @@ int sequel_format_append_space(char **data, size_t *length, size_t *capacity) {
   return !*length || (*data)[*length - 1] == ' ' || (*data)[*length - 1] == '\t' || (*data)[*length - 1] == '\n' || sequel_format_append_text(data, length, capacity, " ", 1);
 }
 
-_Static_assert(SEQUEL_FORMAT_INDENT_SIZE > 0, "SEQUEL_FORMAT_INDENT_SIZE must be positive");
+static_assert(SEQUEL_FORMAT_INDENT_SIZE > 0, "SEQUEL_FORMAT_INDENT_SIZE must be positive");
 
 sequel_status_t sequel_format_append_line_start(char **data, size_t *length, size_t *capacity, size_t indent) {
   if (indent > (size_t)SEQUEL_FORMAT_DEPTH_MAX)
