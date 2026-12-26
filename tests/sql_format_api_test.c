@@ -1,4 +1,5 @@
 #include <sequel.h>
+#include "sql_indent.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

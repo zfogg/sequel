@@ -9,7 +9,7 @@
 #include "format_buffer.h"
 
 int sequel_format_append_text(char **data, size_t *length, size_t *capacity, const char *text, size_t amount) {
-  if (amount > SIZE_MAX - *length - 1)
+  if (*length >= SIZE_MAX - 1 || amount > SIZE_MAX - *length - 1)
     return 0;
   size_t required = *length + amount + 1;
   if (required > *capacity) {
@@ -25,7 +25,8 @@ int sequel_format_append_text(char **data, size_t *length, size_t *capacity, con
     *data = grown;
     *capacity = next;
   }
-  memcpy(*data + *length, text, amount);
+  if (amount)
+    memcpy(*data + *length, text, amount);
   *length += amount;
   (*data)[*length] = 0;
   return 1;

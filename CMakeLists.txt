@@ -46,7 +46,11 @@ if(SEQUEL_BUILD_DOCS)
 endif()
 option(SEQUEL_BUILD_TESTS "Build sequel tests" ${PROJECT_IS_TOP_LEVEL})
 option(SEQUEL_BUILD_CLI "Build the sequel executable" ${PROJECT_IS_TOP_LEVEL})
-set(SEQUEL_FORMAT_DEPTH_MAX 4096 CACHE STRING "Maximum parenthesis nesting depth accepted by the formatter")
+set(SEQUEL_DEPTH_MAX 4096 CACHE STRING "Maximum nesting depth accepted across parsing and formatting")
+if(NOT SEQUEL_DEPTH_MAX MATCHES "^[1-9][0-9]*$" OR SEQUEL_DEPTH_MAX GREATER 65536)
+  message(FATAL_ERROR "SEQUEL_DEPTH_MAX must be an integer between 1 and 65536")
+endif()
+set(SEQUEL_FORMAT_DEPTH_MAX ${SEQUEL_DEPTH_MAX} CACHE STRING "Maximum parenthesis nesting depth accepted by the formatter")
 if(NOT SEQUEL_FORMAT_DEPTH_MAX MATCHES "^[1-9][0-9]*$" OR SEQUEL_FORMAT_DEPTH_MAX GREATER 65536)
   message(FATAL_ERROR "SEQUEL_FORMAT_DEPTH_MAX must be an integer between 1 and 65536")
 endif()
@@ -186,6 +190,7 @@ target_include_directories(sequel PUBLIC
   $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 target_link_libraries(sequel PRIVATE ${SEQUEL_UTF8PROC_TARGET})
 target_compile_definitions(sequel PRIVATE
+  SEQUEL_DEPTH_MAX=${SEQUEL_DEPTH_MAX}
   SEQUEL_FORMAT_DEPTH_MAX=${SEQUEL_FORMAT_DEPTH_MAX}
   SEQUEL_FORMAT_INDENT_SIZE=${SEQUEL_FORMAT_INDENT_SIZE}
   SEQUEL_FORMAT_INDENT_STYLE_TABS=${_sequel_indent_style_tabs})

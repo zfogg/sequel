@@ -2,9 +2,38 @@
 #include <string.h>
 #include <limits.h>
 
+#include <sequel/limits.h>
 #include <sequel/parser.h>
 
 #include "model.h"
+
+typedef struct {
+  size_t node_capacity;
+  size_t child_capacity;
+  size_t issue_capacity;
+} sequel_parser_capacities_t;
+
+static int sequel_parser_grow(void **buffer, size_t *capacity, size_t count, size_t elem_size) {
+  if (count < *capacity)
+    return 1;
+  if (count == SIZE_MAX)
+    return 0;
+  size_t next = *capacity ? *capacity : 16;
+  if (next > SIZE_MAX / 2)
+    next = count + 1;
+  else
+    next *= 2;
+  if (next <= count)
+    next = count + 1;
+  if (elem_size && next > SIZE_MAX / elem_size)
+    return 0;
+  void *grown = realloc(*buffer, next * elem_size);
+  if (!grown)
+    return 0;
+  *buffer = grown;
+  *capacity = next;
+  return 1;
+}
 
 static sequel_syntax_kind_t sequel_parser_statement_kind(const sequel_lexed_document_t *lexed, size_t token_index) {
   size_t count = 0;
@@ -41,17 +70,48 @@ static sequel_syntax_kind_t sequel_parser_statement_kind(const sequel_lexed_docu
     return SEQUEL_SYNTAX_TRANSACTION_STATEMENT;
   case SEQUEL_KEYWORD_MERGE:
     return SEQUEL_SYNTAX_MERGE_STATEMENT;
+  case SEQUEL_KEYWORD_WITH: {
+    size_t depth = 0;
+    for (size_t i = token_index + 1; i < count; ++i) {
+      if (tokens[i].kind == SEQUEL_TOKEN_EOF)
+        break;
+      if (tokens[i].kind == SEQUEL_TOKEN_PUNCTUATION && tokens[i].range.end == tokens[i].range.start + 1) {
+        char ch = source.data[tokens[i].range.start];
+        if (ch == '(')
+          ++depth;
+        else if (ch == ')' && depth)
+          --depth;
+        else if (ch == ';' && !depth)
+          break;
+        continue;
+      }
+      if (!depth && tokens[i].kind == SEQUEL_TOKEN_KEYWORD) {
+        switch (tokens[i].keyword_id) {
+        case SEQUEL_KEYWORD_SELECT:
+          return SEQUEL_SYNTAX_SELECT_STATEMENT;
+        case SEQUEL_KEYWORD_INSERT:
+          return SEQUEL_SYNTAX_INSERT_STATEMENT;
+        case SEQUEL_KEYWORD_UPDATE:
+          return SEQUEL_SYNTAX_UPDATE_STATEMENT;
+        case SEQUEL_KEYWORD_DELETE:
+          return SEQUEL_SYNTAX_DELETE_STATEMENT;
+        case SEQUEL_KEYWORD_MERGE:
+          return SEQUEL_SYNTAX_MERGE_STATEMENT;
+        default:
+          break;
+        }
+      }
+    }
+    return SEQUEL_SYNTAX_UNKNOWN_STATEMENT;
+  }
   default:
     return SEQUEL_SYNTAX_UNKNOWN_STATEMENT;
   }
 }
 
-static int sequel_parser_append_node(sequel_syntax_document_t *document, sequel_syntax_node_t node) {
-  size_t count = document->node_count + 1;
-  sequel_syntax_node_t *nodes = realloc(document->nodes, count * sizeof(*nodes));
-  if (!nodes)
+static int sequel_parser_append_node(sequel_syntax_document_t *document, sequel_parser_capacities_t *caps, sequel_syntax_node_t node) {
+  if (!sequel_parser_grow((void **)&document->nodes, &caps->node_capacity, document->node_count, sizeof(*document->nodes)))
     return 0;
-  document->nodes = nodes;
   document->nodes[document->node_count++] = node;
   return 1;
 }
@@ -97,27 +157,22 @@ static sequel_syntax_kind_t sequel_parser_clause_kind(const sequel_token_t *toke
   }
 }
 
-static int sequel_parser_append_child(sequel_syntax_document_t *document, size_t parent, size_t child) {
-  size_t count = document->child_count + 1;
-  size_t *children = realloc(document->children, count * sizeof(*children));
-  if (!children)
+static int sequel_parser_append_child(sequel_syntax_document_t *document, sequel_parser_capacities_t *caps, size_t parent, size_t child) {
+  if (!sequel_parser_grow((void **)&document->children, &caps->child_capacity, document->child_count, sizeof(*document->children)))
     return 0;
-  document->children = children;
+  size_t index = document->child_count;
   document->children[document->child_count++] = child;
   if (!document->nodes[parent].child_count)
-    document->nodes[parent].first_child = count - 1;
+    document->nodes[parent].first_child = index;
   ++document->nodes[parent].child_count;
   return 1;
 }
 
-static int sequel_parser_append_issue(sequel_syntax_document_t *document, sequel_parse_issue_t issue) {
+static int sequel_parser_append_issue(sequel_syntax_document_t *document, sequel_parser_capacities_t *caps, sequel_parse_issue_t issue) {
   if (document->max_diagnostics && document->issue_count >= document->max_diagnostics)
     return 1;
-  size_t count = document->issue_count + 1;
-  sequel_parse_issue_t *issues = realloc(document->issues, count * sizeof(*issues));
-  if (!issues)
+  if (!sequel_parser_grow((void **)&document->issues, &caps->issue_capacity, document->issue_count, sizeof(*document->issues)))
     return 0;
-  document->issues = issues;
   document->issues[document->issue_count++] = issue;
   return 1;
 }
@@ -179,7 +234,8 @@ static size_t sequel_parser_next_expression_token(const sequel_token_t *tokens, 
   return index;
 }
 
-static int sequel_parser_append_expression(sequel_syntax_document_t *document, const sequel_token_t *tokens, const sequel_source_view_t *source, size_t start, size_t end, size_t *out_index) {
+static int sequel_parser_append_expression(sequel_syntax_document_t *document, sequel_parser_capacities_t *caps, const sequel_token_t *tokens, const sequel_source_view_t *source, size_t start,
+                                           size_t end, size_t *out_index) {
   while (start < end && (tokens[start].kind == SEQUEL_TOKEN_WHITESPACE || tokens[start].kind == SEQUEL_TOKEN_LINE_COMMENT || tokens[start].kind == SEQUEL_TOKEN_BLOCK_COMMENT))
     ++start;
   while (end > start && (tokens[end - 1].kind == SEQUEL_TOKEN_WHITESPACE || tokens[end - 1].kind == SEQUEL_TOKEN_LINE_COMMENT || tokens[end - 1].kind == SEQUEL_TOKEN_BLOCK_COMMENT))
@@ -193,7 +249,7 @@ static int sequel_parser_append_expression(sequel_syntax_document_t *document, c
                                  .first_token = start,
                                  .token_count = end - start,
                                  .production_id = SEQUEL_SYNTAX_CASE};
-    if (!sequel_parser_append_node(document, node))
+    if (!sequel_parser_append_node(document, caps, node))
       return -1;
     size_t index = document->node_count - 1;
     for (size_t i = start + 1; i < end; ++i) {
@@ -224,12 +280,12 @@ static int sequel_parser_append_expression(sequel_syntax_document_t *document, c
                                            .first_token = i - 1,
                                            .token_count = closing + 1 - (i - 1),
                                            .production_id = SEQUEL_SYNTAX_IN_LIST};
-        if (!sequel_parser_append_node(document, child_node))
+        if (!sequel_parser_append_node(document, caps, child_node))
           return -1;
         child = document->node_count - 1;
-      } else if (sequel_parser_append_expression(document, tokens, source, i, closing + 1, &child) < 0)
+      } else if (sequel_parser_append_expression(document, caps, tokens, source, i, closing + 1, &child) < 0)
         return -1;
-      if (!sequel_parser_append_child(document, index, child))
+      if (!sequel_parser_append_child(document, caps, index, child))
         return -1;
     }
     *out_index = index;
@@ -243,13 +299,13 @@ static int sequel_parser_append_expression(sequel_syntax_document_t *document, c
                                  .first_token = start,
                                  .token_count = end - start,
                                  .production_id = (uint32_t)kind};
-    if (!sequel_parser_append_node(document, node))
+    if (!sequel_parser_append_node(document, caps, node))
       return -1;
     size_t index = document->node_count - 1;
     size_t inner = sequel_parser_next_expression_token(tokens, start + 1, end);
     if (inner < end) {
       size_t child = 0;
-      if (sequel_parser_append_expression(document, tokens, source, inner, end, &child) < 0 || !sequel_parser_append_child(document, index, child))
+      if (sequel_parser_append_expression(document, caps, tokens, source, inner, end, &child) < 0 || !sequel_parser_append_child(document, caps, index, child))
         return -1;
     }
     *out_index = index;
@@ -280,16 +336,16 @@ static int sequel_parser_append_expression(sequel_syntax_document_t *document, c
                                      .first_token = start,
                                      .token_count = end - start,
                                      .production_id = SEQUEL_SYNTAX_WINDOW_EXPRESSION};
-        if (!sequel_parser_append_node(document, node))
+        if (!sequel_parser_append_node(document, caps, node))
           return -1;
         size_t index = document->node_count - 1;
         size_t function_node = 0;
-        if (sequel_parser_append_expression(document, tokens, source, start, closing + 1, &function_node) < 0 || !sequel_parser_append_child(document, index, function_node))
+        if (sequel_parser_append_expression(document, caps, tokens, source, start, closing + 1, &function_node) < 0 || !sequel_parser_append_child(document, caps, index, function_node))
           return -1;
         size_t frame = sequel_parser_next_expression_token(tokens, over + 1, end);
         if (frame < end) {
           size_t frame_node = 0;
-          if (sequel_parser_append_expression(document, tokens, source, frame, end, &frame_node) < 0 || !sequel_parser_append_child(document, index, frame_node))
+          if (sequel_parser_append_expression(document, caps, tokens, source, frame, end, &frame_node) < 0 || !sequel_parser_append_child(document, caps, index, frame_node))
             return -1;
         }
         *out_index = index;
@@ -304,13 +360,13 @@ static int sequel_parser_append_expression(sequel_syntax_document_t *document, c
                                    .first_token = start,
                                    .token_count = closing + 1 - start,
                                    .production_id = (uint32_t)call_kind};
-      if (!sequel_parser_append_node(document, node))
+      if (!sequel_parser_append_node(document, caps, node))
         return -1;
       size_t index = document->node_count - 1;
       size_t argument = sequel_parser_next_expression_token(tokens, opening + 1, closing);
       if (argument < closing) {
         size_t argument_node = 0;
-        if (sequel_parser_append_expression(document, tokens, source, argument, closing, &argument_node) < 0 || !sequel_parser_append_child(document, index, argument_node))
+        if (sequel_parser_append_expression(document, caps, tokens, source, argument, closing, &argument_node) < 0 || !sequel_parser_append_child(document, caps, index, argument_node))
           return -1;
       }
       *out_index = index;
@@ -338,13 +394,13 @@ static int sequel_parser_append_expression(sequel_syntax_document_t *document, c
                                    .first_token = start,
                                    .token_count = closing + 1 - start,
                                    .production_id = SEQUEL_SYNTAX_GROUP};
-      if (!sequel_parser_append_node(document, node))
+      if (!sequel_parser_append_node(document, caps, node))
         return -1;
       size_t index = document->node_count - 1;
       size_t inner = sequel_parser_next_expression_token(tokens, start + 1, closing);
       if (inner < closing) {
         size_t inner_node = 0;
-        if (sequel_parser_append_expression(document, tokens, source, inner, closing, &inner_node) < 0 || !sequel_parser_append_child(document, index, inner_node))
+        if (sequel_parser_append_expression(document, caps, tokens, source, inner, closing, &inner_node) < 0 || !sequel_parser_append_child(document, caps, index, inner_node))
           return -1;
       }
       *out_index = index;
@@ -398,18 +454,18 @@ static int sequel_parser_append_expression(sequel_syntax_document_t *document, c
                                .first_token = start,
                                .token_count = end - start,
                                .production_id = (uint32_t)kind};
-  if (!sequel_parser_append_node(document, node))
+  if (!sequel_parser_append_node(document, caps, node))
     return -1;
   size_t index = document->node_count - 1;
   if (split != SIZE_MAX) {
     size_t left = 0, right = 0;
-    if (sequel_parser_append_expression(document, tokens, source, start, split, &left) < 0 || sequel_parser_append_expression(document, tokens, source, split + 1, end, &right) < 0 ||
-        !sequel_parser_append_child(document, index, left) || !sequel_parser_append_child(document, index, right))
+    if (sequel_parser_append_expression(document, caps, tokens, source, start, split, &left) < 0 || sequel_parser_append_expression(document, caps, tokens, source, split + 1, end, &right) < 0 ||
+        !sequel_parser_append_child(document, caps, index, left) || !sequel_parser_append_child(document, caps, index, right))
       return -1;
   } else if (unary) {
     size_t operand = sequel_parser_next_expression_token(tokens, start + 1, end);
     size_t child = 0;
-    if (operand < end && (sequel_parser_append_expression(document, tokens, source, operand, end, &child) < 0 || !sequel_parser_append_child(document, index, child)))
+    if (operand < end && (sequel_parser_append_expression(document, caps, tokens, source, operand, end, &child) < 0 || !sequel_parser_append_child(document, caps, index, child)))
       return -1;
   }
   *out_index = index;
@@ -423,21 +479,31 @@ sequel_status_t sequel_parse(const sequel_lexed_document_t *lexed, const sequel_
   sequel_syntax_document_t *document = calloc(1, sizeof(*document));
   if (!document)
     return SEQUEL_ERR_NOMEM;
+  sequel_parser_capacities_t caps = {0};
   document->lexed = lexed;
   document->max_diagnostics = options && options->max_diagnostics ? options->max_diagnostics : 64;
   document->max_nodes = options && options->max_nodes ? options->max_nodes : SIZE_MAX;
   size_t token_count = 0;
   const sequel_token_t *tokens = sequel_lexed_tokens(lexed, &token_count);
   size_t start_token = 0;
-  size_t delimiter_stack[64];
   size_t delimiter_depth = 0;
-  size_t nesting_limit = options && options->max_nesting ? options->max_nesting : 64;
-  if (nesting_limit > sizeof(delimiter_stack) / sizeof(delimiter_stack[0]))
-    nesting_limit = sizeof(delimiter_stack) / sizeof(delimiter_stack[0]);
+  size_t nesting_limit = options && options->max_nesting ? options->max_nesting : (size_t)SEQUEL_FORMAT_DEPTH_MAX;
+  if (nesting_limit > (size_t)SEQUEL_FORMAT_DEPTH_MAX)
+    nesting_limit = (size_t)SEQUEL_FORMAT_DEPTH_MAX;
+  if (nesting_limit > SIZE_MAX / sizeof(size_t)) {
+    sequel_syntax_document_free(document);
+    return SEQUEL_ERR_NOMEM;
+  }
+  size_t *delimiter_stack = malloc(nesting_limit * sizeof(*delimiter_stack));
+  if (!delimiter_stack) {
+    sequel_syntax_document_free(document);
+    return SEQUEL_ERR_NOMEM;
+  }
+  sequel_status_t status = SEQUEL_OK;
   for (size_t i = 0; i <= token_count; ++i) {
     if (cancellation && cancellation->is_cancelled && cancellation->is_cancelled(cancellation->userdata)) {
-      sequel_syntax_document_free(document);
-      return SEQUEL_ERR_CANCELLED;
+      status = SEQUEL_ERR_CANCELLED;
+      goto fail;
     }
     bool boundary = i == token_count || tokens[i].kind == SEQUEL_TOKEN_EOF ||
                     (tokens[i].kind == SEQUEL_TOKEN_PUNCTUATION && tokens[i].range.end == tokens[i].range.start + 1 && sequel_lexed_source(lexed).data[tokens[i].range.start] == ';');
@@ -446,26 +512,26 @@ sequel_status_t sequel_parse(const sequel_lexed_document_t *lexed, const sequel_
       char punctuation = source.data[tokens[i].range.start];
       if (punctuation == '(' || punctuation == '[') {
         if (delimiter_depth >= nesting_limit) {
-          if (!sequel_parser_append_issue(document, (sequel_parse_issue_t){SEQUEL_PARSE_ISSUE_UNEXPECTED_TOKEN, SEQUEL_RECOVERY_OPAQUE_REGION, tokens[i].range, SIZE_MAX})) {
-            sequel_syntax_document_free(document);
-            return SEQUEL_ERR_NOMEM;
+          if (!sequel_parser_append_issue(document, &caps, (sequel_parse_issue_t){SEQUEL_PARSE_ISSUE_UNEXPECTED_TOKEN, SEQUEL_RECOVERY_OPAQUE_REGION, tokens[i].range, SIZE_MAX})) {
+            status = SEQUEL_ERR_NOMEM;
+            goto fail;
           }
         } else {
           delimiter_stack[delimiter_depth++] = i;
         }
       } else if (punctuation == ')' || punctuation == ']') {
         if (!delimiter_depth) {
-          if (!sequel_parser_append_issue(document, (sequel_parse_issue_t){SEQUEL_PARSE_ISSUE_UNMATCHED_CLOSE, SEQUEL_RECOVERY_SKIPPED_TOKEN, tokens[i].range, SIZE_MAX})) {
-            sequel_syntax_document_free(document);
-            return SEQUEL_ERR_NOMEM;
+          if (!sequel_parser_append_issue(document, &caps, (sequel_parse_issue_t){SEQUEL_PARSE_ISSUE_UNMATCHED_CLOSE, SEQUEL_RECOVERY_SKIPPED_TOKEN, tokens[i].range, SIZE_MAX})) {
+            status = SEQUEL_ERR_NOMEM;
+            goto fail;
           }
         } else {
           size_t opening = delimiter_stack[delimiter_depth - 1];
           char expected = punctuation == ')' ? '(' : '[';
           if (source.data[tokens[opening].range.start] != expected) {
-            if (!sequel_parser_append_issue(document, (sequel_parse_issue_t){SEQUEL_PARSE_ISSUE_UNEXPECTED_TOKEN, SEQUEL_RECOVERY_SKIPPED_TOKEN, tokens[i].range, SIZE_MAX})) {
-              sequel_syntax_document_free(document);
-              return SEQUEL_ERR_NOMEM;
+            if (!sequel_parser_append_issue(document, &caps, (sequel_parse_issue_t){SEQUEL_PARSE_ISSUE_UNEXPECTED_TOKEN, SEQUEL_RECOVERY_SKIPPED_TOKEN, tokens[i].range, SIZE_MAX})) {
+              status = SEQUEL_ERR_NOMEM;
+              goto fail;
             }
           } else {
             --delimiter_depth;
@@ -474,19 +540,29 @@ sequel_status_t sequel_parse(const sequel_lexed_document_t *lexed, const sequel_
       }
     }
     if (i < token_count && (tokens[i].flags & SEQUEL_TOKEN_FLAG_UNTERMINATED)) {
-      if (!sequel_parser_append_issue(document, (sequel_parse_issue_t){SEQUEL_PARSE_ISSUE_UNTERMINATED_TOKEN, SEQUEL_RECOVERY_OPAQUE_REGION, tokens[i].range, SIZE_MAX})) {
-        sequel_syntax_document_free(document);
-        return SEQUEL_ERR_NOMEM;
+      if (!sequel_parser_append_issue(document, &caps, (sequel_parse_issue_t){SEQUEL_PARSE_ISSUE_UNTERMINATED_TOKEN, SEQUEL_RECOVERY_OPAQUE_REGION, tokens[i].range, SIZE_MAX})) {
+        status = SEQUEL_ERR_NOMEM;
+        goto fail;
       }
     }
     if (i < token_count && (tokens[i].flags & SEQUEL_TOKEN_FLAG_RECOVERED)) {
-      if (!sequel_parser_append_issue(document, (sequel_parse_issue_t){SEQUEL_PARSE_ISSUE_UNEXPECTED_TOKEN, SEQUEL_RECOVERY_SKIPPED_TOKEN, tokens[i].range, SIZE_MAX})) {
-        sequel_syntax_document_free(document);
-        return SEQUEL_ERR_NOMEM;
+      if (!sequel_parser_append_issue(document, &caps, (sequel_parse_issue_t){SEQUEL_PARSE_ISSUE_UNEXPECTED_TOKEN, SEQUEL_RECOVERY_SKIPPED_TOKEN, tokens[i].range, SIZE_MAX})) {
+        status = SEQUEL_ERR_NOMEM;
+        goto fail;
       }
     }
     if (!boundary)
       continue;
+    if (delimiter_depth) {
+      sequel_source_view_t source = sequel_lexed_source(lexed);
+      size_t opening = delimiter_stack[delimiter_depth - 1];
+      size_t end_offset = (i < token_count && tokens[i].kind != SEQUEL_TOKEN_EOF) ? tokens[i].range.start : source.length;
+      if (!sequel_parser_append_issue(document, &caps, (sequel_parse_issue_t){SEQUEL_PARSE_ISSUE_UNCLOSED_GROUP, SEQUEL_RECOVERY_INSERTED_TOKEN, {tokens[opening].range.start, end_offset}, SIZE_MAX})) {
+        status = SEQUEL_ERR_NOMEM;
+        goto fail;
+      }
+      delimiter_depth = 0;
+    }
     size_t first = start_token;
     while (first < i && (tokens[first].kind == SEQUEL_TOKEN_WHITESPACE || tokens[first].kind == SEQUEL_TOKEN_LINE_COMMENT || tokens[first].kind == SEQUEL_TOKEN_BLOCK_COMMENT))
       ++first;
@@ -503,9 +579,9 @@ sequel_status_t sequel_parse(const sequel_lexed_document_t *lexed, const sequel_
                                    .token_count = last - first,
                                    .production_id = (uint32_t)statement_kind_value};
       (void)source;
-      if (!sequel_parser_append_node(document, node)) {
-        sequel_syntax_document_free(document);
-        return SEQUEL_ERR_NOMEM;
+      if (!sequel_parser_append_node(document, &caps, node)) {
+        status = SEQUEL_ERR_NOMEM;
+        goto fail;
       }
       size_t parent = document->node_count - 1;
       for (size_t token_index = first; token_index < last; ++token_index) {
@@ -525,19 +601,20 @@ sequel_status_t sequel_parse(const sequel_lexed_document_t *lexed, const sequel_
                                       .first_token = token_index,
                                       .token_count = child_end - token_index,
                                       .production_id = (uint32_t)child_kind};
-        if (!sequel_parser_append_node(document, child)) {
-          sequel_syntax_document_free(document);
-          return SEQUEL_ERR_NOMEM;
+        if (!sequel_parser_append_node(document, &caps, child)) {
+          status = SEQUEL_ERR_NOMEM;
+          goto fail;
         }
         size_t child_index = document->node_count - 1;
-        if (!sequel_parser_append_child(document, parent, child_index)) {
-          sequel_syntax_document_free(document);
-          return SEQUEL_ERR_NOMEM;
+        if (!sequel_parser_append_child(document, &caps, parent, child_index)) {
+          status = SEQUEL_ERR_NOMEM;
+          goto fail;
         }
         size_t expression = 0;
-        if (sequel_parser_append_expression(document, tokens, &source, token_index + 1, child_end, &expression) < 0 || (expression && !sequel_parser_append_child(document, child_index, expression))) {
-          sequel_syntax_document_free(document);
-          return SEQUEL_ERR_NOMEM;
+        if (sequel_parser_append_expression(document, &caps, tokens, &source, token_index + 1, child_end, &expression) < 0 ||
+            (expression && !sequel_parser_append_child(document, &caps, child_index, expression))) {
+          status = SEQUEL_ERR_NOMEM;
+          goto fail;
         }
       }
       for (size_t candidate = first; candidate + 1 < last; ++candidate) {
@@ -568,9 +645,9 @@ sequel_status_t sequel_parse(const sequel_lexed_document_t *lexed, const sequel_
                                          .first_token = candidate,
                                          .token_count = closing + 1 - candidate,
                                          .production_id = SEQUEL_SYNTAX_SUBQUERY};
-        if (!sequel_parser_append_node(document, subquery) || !sequel_parser_append_child(document, parent, document->node_count - 1)) {
-          sequel_syntax_document_free(document);
-          return SEQUEL_ERR_NOMEM;
+        if (!sequel_parser_append_node(document, &caps, subquery) || !sequel_parser_append_child(document, &caps, parent, document->node_count - 1)) {
+          status = SEQUEL_ERR_NOMEM;
+          goto fail;
         }
       }
     }
@@ -578,18 +655,16 @@ sequel_status_t sequel_parse(const sequel_lexed_document_t *lexed, const sequel_
       break;
     start_token = i + (i < token_count && tokens[i].kind != SEQUEL_TOKEN_EOF ? 1 : 0);
   }
-  if (delimiter_depth) {
-    sequel_source_view_t source = sequel_lexed_source(lexed);
-    size_t opening = delimiter_stack[delimiter_depth - 1];
-    if (!sequel_parser_append_issue(document, (sequel_parse_issue_t){SEQUEL_PARSE_ISSUE_UNCLOSED_GROUP, SEQUEL_RECOVERY_INSERTED_TOKEN, {tokens[opening].range.start, source.length}, SIZE_MAX})) {
-      sequel_syntax_document_free(document);
-      return SEQUEL_ERR_NOMEM;
-    }
-  }
+  free(delimiter_stack);
   if (document->node_count > document->max_nodes) {
     sequel_syntax_document_free(document);
     return SEQUEL_ERR_LIMIT;
   }
   *out = document;
   return SEQUEL_OK;
+
+fail:
+  free(delimiter_stack);
+  sequel_syntax_document_free(document);
+  return status;
 }

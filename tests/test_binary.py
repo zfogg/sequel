@@ -257,7 +257,7 @@ class BinaryTests(unittest.TestCase):
             + SQL_INDENT_BYTES * 2 + b"FROM other o\n"
             + SQL_INDENT_BYTES * 2 + b"WHERE\n"
             + SQL_INDENT_BYTES * 3 + b"o.id = t.id AND o.active = true AND o.kind = 'ranked'\n"
-            b")\n"
+            + SQL_INDENT_BYTES * 1 + b")\n"
             b")"
         )
         self.assertEqual(out.stdout, expected_select)
