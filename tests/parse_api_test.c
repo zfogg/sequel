@@ -225,10 +225,10 @@ int main(void) {
     return 1;
   const char operator_sql[] = "SELECT [users] WHERE active >= TRUE";
   sequel_source_view_t operator_source = {operator_sql, strlen(operator_sql)};
-  sequel_parse_options_t generic_options = options;
-  generic_options.dialect = SEQUEL_GENERIC;
+  sequel_parse_options_t sqlite_options = options;
+  sqlite_options.dialect = SEQUEL_SQLITE;
   sequel_lexed_document_t *operator_lexed = NULL;
-  if (!check(sequel_lex(&operator_source, &generic_options, NULL, &operator_lexed) == SEQUEL_OK, "operator lexing"))
+  if (!check(sequel_lex(&operator_source, &sqlite_options, NULL, &operator_lexed) == SEQUEL_OK, "operator lexing"))
     return 1;
   size_t operator_count = 0;
   const sequel_token_t *operator_tokens = sequel_lexed_tokens(operator_lexed, &operator_count);
@@ -239,6 +239,17 @@ int main(void) {
   if (!check(operator_tokens[5].kind == SEQUEL_TOKEN_BOOLEAN, "boolean literal"))
     return 1;
   sequel_lexed_document_free(operator_lexed);
+  sequel_parse_options_t generic_options = options;
+  generic_options.dialect = SEQUEL_GENERIC;
+  sequel_lexed_document_t *generic_lexed = NULL;
+  if (!check(sequel_lex(&operator_source, &generic_options, NULL, &generic_lexed) == SEQUEL_OK, "generic bracket lexing"))
+    return 1;
+  size_t generic_count = 0;
+  const sequel_token_t *generic_tokens = sequel_lexed_tokens(generic_lexed, &generic_count);
+  if (!check(generic_tokens[1].kind == SEQUEL_TOKEN_PUNCTUATION && generic_tokens[2].kind == SEQUEL_TOKEN_IDENTIFIER && generic_tokens[3].kind == SEQUEL_TOKEN_PUNCTUATION,
+             "generic brackets are punctuation"))
+    return 1;
+  sequel_lexed_document_free(generic_lexed);
   sequel_text_result_t sanitized = {0};
   if (!check(sequel_sanitize_tokens(lexed, SEQUEL_SANITIZE_REPLACE_LITERALS, &sanitized) == SEQUEL_OK && strstr(sanitized.data, "?") != NULL && strstr(sanitized.data, "'value'") == NULL,
              "token sanitizer"))

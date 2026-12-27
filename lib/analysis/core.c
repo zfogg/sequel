@@ -235,7 +235,7 @@ sequel_status_t sequel_analyze_n(const char *sql, size_t n, const sequel_analysi
         ((sequel_range_t *)out->statements)[out->statement_count - 1].end_offset = n;
       else if (first.offset < n)
         sequel_analysis_add_statement(out, first.offset, n);
-      if (!parse_issue_count)
+      if (!parse_issue_count || call->ambiguous_literal)
         sequel_analysis_add_diagnostic(out, first.code, first.offset, first.end_offset);
       valid = SEQUEL_ERR_INVALID_ARGUMENT;
     } else if (syntax && parse_issue_count) {

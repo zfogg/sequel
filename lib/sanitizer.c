@@ -43,7 +43,7 @@ sequel_status_t sequel_sanitize_tokens(const sequel_lexed_document_t *lexed, uns
       break;
     if (!sequel_token_has_range(token, source.length))
       goto invalid;
-    if (token->flags & (SEQUEL_TOKEN_FLAG_UNTERMINATED | SEQUEL_TOKEN_FLAG_RECOVERED)) {
+    if (token->kind == SEQUEL_TOKEN_ERROR || (token->flags & (SEQUEL_TOKEN_FLAG_UNTERMINATED | SEQUEL_TOKEN_FLAG_RECOVERED))) {
       goto invalid;
     }
     if (token->kind == SEQUEL_TOKEN_PUNCTUATION && token->range.end == token->range.start + 1) {

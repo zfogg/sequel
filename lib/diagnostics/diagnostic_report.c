@@ -50,6 +50,12 @@ sequel_status_t sequel_syntax_diagnostic(const sequel_syntax_document_t *documen
         code = SEQUEL_DIAG_INVALID_PARAMETER;
       else if (tokens[i].kind == SEQUEL_TOKEN_PUNCTUATION)
         code = SEQUEL_DIAG_UNMATCHED_CLOSE;
+      else if (tokens[i].kind == SEQUEL_TOKEN_ERROR && tokens[i].range.end == tokens[i].range.start + 2 && source.data[tokens[i].range.start] == '*' && source.data[tokens[i].range.start + 1] == '/')
+        code = SEQUEL_DIAG_UNMATCHED_CLOSE;
+      else if (tokens[i].kind == SEQUEL_TOKEN_STRING)
+        code = SEQUEL_DIAG_AMBIGUOUS_LITERAL;
+      else if (tokens[i].kind == SEQUEL_TOKEN_BLOCK_COMMENT)
+        code = sequel_lexed_dialect(sequel_syntax_lexed(document)) == SEQUEL_MYSQL ? SEQUEL_DIAG_AMBIGUOUS_LITERAL : SEQUEL_DIAG_NESTING_LIMIT;
     }
   }
   sequel_diagnostics_report(source.data, source.length, diagnostic, code, issue->range.start, issue->range.end);

@@ -187,3 +187,57 @@ def test_selective_sanitize(comments, literals, want):
     assert (
         sqltrace.sanitize(sql, dialect=Dialect.POSTGRESQL, remove_comments=comments, replace_literals=literals) == want
     )
+
+
+@pytest.mark.parametrize("dialect", [Dialect.GENERIC, Dialect.SQLITE, Dialect.POSTGRESQL, Dialect.DUCKDB])
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT 'a\\'secret\\'b'",
+        "SELECT 'a\\'",
+        "SELECT 'a\\\\\\'",
+        "SELECT 'a\\', 'secret' /* ' */",
+        "SELECT U&'a\\'secret\\'b'",
+    ],
+)
+def test_ambiguous_escaped_strings_fail_closed(dialect, sql):
+    with pytest.raises(SQLInspectionError):
+        inspect(sql, dialect=dialect)
+    with pytest.raises(ValueError):
+        sqltrace.sanitize(sql, dialect=dialect)
+
+
+@pytest.mark.parametrize("dialect", [Dialect.MYSQL, Dialect.CLICKHOUSE])
+def test_dialect_backslash_escaping_preserved(dialect):
+    query = inspect("SELECT 'a\\'secret\\'b'", dialect=dialect)
+    assert query.text == "SELECT ?"
+    assert "secret" not in query.text + query.summary
+    assert sqltrace.sanitize("SELECT 'a\\'secret\\'b'", dialect=dialect) == "SELECT ?"
+    with pytest.raises(SQLInspectionError):
+        inspect("SELECT 'secret\\'", dialect=dialect)
+
+
+@pytest.mark.parametrize("dialect", list(Dialect))
+def test_escape_strings_and_unterminated_doubled_quotes(dialect):
+    query = inspect("SELECT E'a\\'secret\\'b', E'a\\\\', 'a\\\\'", dialect=dialect)
+    assert query.text == "SELECT ?, ?, ?"
+    assert "secret" not in query.text + query.summary
+    for bad in ("SELECT 'secret''", "SELECT E'secret''", "SELECT E'secret\\'", "SELECT /* a */ hidden */ 7"):
+        with pytest.raises(SQLInspectionError):
+            inspect(bad, dialect=dialect)
+        with pytest.raises(ValueError):
+            sqltrace.sanitize(bad, dialect=dialect)
+
+
+def test_mysql_nested_comments_fail_closed_and_operator_adjacent_comments_strip():
+    for bad in (
+        "SELECT /* outer /* inner secret */ hidden */ 7",
+        "SELECT /* 1 /* */ 'a */ secret \\' ' FROM t",
+    ):
+        with pytest.raises(SQLInspectionError):
+            inspect(bad, dialect=Dialect.MYSQL)
+        with pytest.raises(ValueError):
+            sqltrace.sanitize(bad, dialect=Dialect.MYSQL)
+    for dialect in list(Dialect):
+        query = inspect("SELECT 1+/* secret */2, 1*/* secret */2, 1&-- secret\n2", dialect=dialect)
+        assert "secret" not in query.text + query.summary

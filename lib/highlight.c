@@ -389,6 +389,10 @@ sequel_status_t sequel_highlight_ex(const char *sql, const sequel_highlight_opti
     }
     if (tokens[i].kind == SEQUEL_TOKEN_BLOCK_COMMENT && (tokens[i].flags & SEQUEL_TOKEN_FLAG_RECOVERED)) {
       sequel_syntax_document_free(document);
+      if (options->dialect == SEQUEL_MYSQL) {
+        sequel_diagnostics_report(sql, n, diagnostic, SEQUEL_DIAG_AMBIGUOUS_LITERAL, tokens[i].range.start, tokens[i].range.end);
+        return SEQUEL_ERR_INVALID_ARGUMENT;
+      }
       sequel_diagnostics_report(sql, n, diagnostic, SEQUEL_DIAG_NESTING_LIMIT, tokens[i].range.start, tokens[i].range.end);
       return SEQUEL_ERR_OVERFLOW;
     }

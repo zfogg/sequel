@@ -65,11 +65,8 @@ STRICT_LABELS = {
         (117, 2),
         (118, 3),
         (119, 4),
-        (135, 0),
         (136, 1),
-        (510, 0),
         (511, 1),
-        (515, 0),
         (516, 1),
     ]
 }
@@ -81,10 +78,6 @@ POLICY_REJECTIONS = {
     "reference/184/d4": "ambiguous_literal",
     "reference/196/d1": "ambiguous_literal",
     "reference/199/d4": "ambiguous_literal",
-    "reference/215/d0": "ambiguous_literal",
-    "reference/216/d1": "ambiguous_literal",
-    "reference/217/d2": "ambiguous_literal",
-    "reference/218/d3": "ambiguous_literal",
     "reference/301/d1": "ambiguous_literal",
     "reference/304/d4": "ambiguous_literal",
     "reference/192/d2": "invalid_parameter",

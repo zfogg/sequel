@@ -24,6 +24,16 @@ const char *sequel_analysis_dollar_quoted_literal(const char *sql, size_t length
 const char *sequel_analysis_ambiguous_escaped_quote(const char *sql, size_t length) {
   const char *cursor = sql;
   while ((cursor = sequel_text_find(cursor, (size_t)(sql + length - cursor), "\\'")) != NULL) {
+    size_t backslashes = 0;
+    const char *scan = cursor + 1;
+    while (scan > sql && scan[-1] == '\\') {
+      ++backslashes;
+      --scan;
+    }
+    if ((backslashes & 1u) == 0) {
+      cursor += 2;
+      continue;
+    }
     const char *quote = cursor;
     while (quote > sql) {
       --quote;
@@ -31,7 +41,7 @@ const char *sequel_analysis_ambiguous_escaped_quote(const char *sql, size_t leng
         break;
     }
     bool extended = quote > sql && (quote[-1] == 'E' || quote[-1] == 'e');
-    if (!extended)
+    if (*quote == '\'' && !extended)
       return cursor;
     cursor += 2;
   }

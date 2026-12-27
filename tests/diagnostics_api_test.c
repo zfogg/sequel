@@ -113,7 +113,9 @@ int main(void) {
     sequel_diagnostic_code_t code;
   } cases[] = {
       {"SELECT 'abc", SEQUEL_GENERIC, SEQUEL_DIAG_UNTERMINATED_STRING},
+      {"SELECT 'abc''", SEQUEL_POSTGRESQL, SEQUEL_DIAG_UNTERMINATED_STRING},
       {"SELECT E'abc\\'", SEQUEL_POSTGRESQL, SEQUEL_DIAG_UNTERMINATED_STRING},
+      {"SELECT E'abc''", SEQUEL_POSTGRESQL, SEQUEL_DIAG_UNTERMINATED_STRING},
       {"SELECT U&'abc", SEQUEL_POSTGRESQL, SEQUEL_DIAG_UNTERMINATED_STRING},
       {"SELECT $tag$abc", SEQUEL_POSTGRESQL, SEQUEL_DIAG_UNTERMINATED_STRING},
       {"SELECT $$abc", SEQUEL_DUCKDB, SEQUEL_DIAG_UNTERMINATED_STRING},
@@ -160,6 +162,12 @@ int main(void) {
   CHECK(d.code == SEQUEL_DIAG_UNSUPPORTED_PAYLOAD && d.offset == 14 && d.end_offset == 20);
   CHECK(sequel_diagnose("SELECT (1]", SEQUEL_POSTGRESQL, &d) == SEQUEL_ERR_INVALID_ARGUMENT);
   CHECK(d.code == SEQUEL_DIAG_UNMATCHED_CLOSE && d.offset == 9 && !d.incomplete);
+  CHECK(sequel_diagnose("SELECT 'a\\'secret\\'b'", SEQUEL_POSTGRESQL, &d) == SEQUEL_ERR_INVALID_ARGUMENT);
+  CHECK(d.code == SEQUEL_DIAG_AMBIGUOUS_LITERAL && !strstr(d.message, "secret") && !strstr(d.explanation, "secret"));
+  CHECK(sequel_diagnose("SELECT /* outer /* inner secret */ hidden */ 7", SEQUEL_MYSQL, &d) == SEQUEL_ERR_INVALID_ARGUMENT);
+  CHECK(d.code == SEQUEL_DIAG_AMBIGUOUS_LITERAL && !strstr(d.message, "hidden") && !strstr(d.explanation, "hidden"));
+  CHECK(sequel_diagnose("SELECT /* a */ hidden */ 7", SEQUEL_POSTGRESQL, &d) == SEQUEL_ERR_INVALID_ARGUMENT);
+  CHECK(d.code == SEQUEL_DIAG_UNMATCHED_CLOSE && !strstr(d.message, "hidden"));
   CHECK(sequel_diagnose("SELECT (1", SEQUEL_POSTGRESQL, &d) == SEQUEL_ERR_INVALID_ARGUMENT);
   CHECK(d.code == SEQUEL_DIAG_UNCLOSED_GROUP && d.offset == 7 && d.incomplete);
   CHECK(sequel_diagnose("SELECT ';' /* ; */", SEQUEL_GENERIC, &d) == SEQUEL_OK && !d.statement_complete);

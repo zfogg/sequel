@@ -198,21 +198,36 @@ class BinaryTests(unittest.TestCase):
             b"SELECT 1\n"
             b"FROM ranked\n"
             b"WHERE\n"
-            + SQL_INDENT_BYTES * 1 + b"(:search::text = '' AND rank IS NOT NULL)\n"
-            + SQL_INDENT_BYTES * 1 + b"OR (\n"
-            + SQL_INDENT_BYTES * 2 + b":search::text <> ''\n"
-            + SQL_INDENT_BYTES * 2 + b"AND (\n"
-            + SQL_INDENT_BYTES * 3 + b"(\n"
-            + SQL_INDENT_BYTES * 4 + b"position('#' IN :search::text) = 0\n"
-            + SQL_INDENT_BYTES * 4 + b"AND strpos(lower(display_name), lower(:search::text)) > 0\n"
-            + SQL_INDENT_BYTES * 3 + b")\n"
-            + SQL_INDENT_BYTES * 3 + b"OR lower(\n"
-            + SQL_INDENT_BYTES * 4 + b"display_name\n"
-            + SQL_INDENT_BYTES * 4 + b"|| '#'\n"
-            + SQL_INDENT_BYTES * 4 + b"|| lpad(public_tag::text, greatest(6, length(public_tag::text)), '0')\n"
-            + SQL_INDENT_BYTES * 3 + b") = lower(:search::text)\n"
-            + SQL_INDENT_BYTES * 2 + b")\n"
-            + SQL_INDENT_BYTES * 1 + b")"
+            + SQL_INDENT_BYTES * 1
+            + b"(:search::text = '' AND rank IS NOT NULL)\n"
+            + SQL_INDENT_BYTES * 1
+            + b"OR (\n"
+            + SQL_INDENT_BYTES * 2
+            + b":search::text <> ''\n"
+            + SQL_INDENT_BYTES * 2
+            + b"AND (\n"
+            + SQL_INDENT_BYTES * 3
+            + b"(\n"
+            + SQL_INDENT_BYTES * 4
+            + b"position('#' IN :search::text) = 0\n"
+            + SQL_INDENT_BYTES * 4
+            + b"AND strpos(lower(display_name), lower(:search::text)) > 0\n"
+            + SQL_INDENT_BYTES * 3
+            + b")\n"
+            + SQL_INDENT_BYTES * 3
+            + b"OR lower(\n"
+            + SQL_INDENT_BYTES * 4
+            + b"display_name\n"
+            + SQL_INDENT_BYTES * 4
+            + b"|| '#'\n"
+            + SQL_INDENT_BYTES * 4
+            + b"|| lpad(public_tag::text, greatest(6, length(public_tag::text)), '0')\n"
+            + SQL_INDENT_BYTES * 3
+            + b") = lower(:search::text)\n"
+            + SQL_INDENT_BYTES * 2
+            + b")\n"
+            + SQL_INDENT_BYTES * 1
+            + b")"
         )
         first = run("format", "--dialect", "postgresql", sql=sql)
         self.assertEqual(first.returncode, 0)
@@ -228,8 +243,10 @@ class BinaryTests(unittest.TestCase):
         self.assertEqual(
             out.stdout,
             b"SELECT 1\nFROM t\nWHERE\n"
-            + SQL_INDENT_BYTES * 1 + b"(a = 1 AND b = 2)\n"
-            + SQL_INDENT_BYTES * 1 + b"OR (c = 3 AND d = 4)",
+            + SQL_INDENT_BYTES * 1
+            + b"(a = 1 AND b = 2)\n"
+            + SQL_INDENT_BYTES * 1
+            + b"OR (c = 3 AND d = 4)",
         )
         between = (
             b"SELECT 1 FROM t WHERE (created_at BETWEEN '2026-01-01'::timestamptz "
@@ -250,14 +267,22 @@ class BinaryTests(unittest.TestCase):
             b"SELECT 1\n"
             b"FROM t\n"
             b"WHERE\n"
-            + SQL_INDENT_BYTES * 1 + b"(\n"
-            + SQL_INDENT_BYTES * 2 + b"a = 1\n"
-            + SQL_INDENT_BYTES * 2 + b"AND EXISTS (\n"
-            + SQL_INDENT_BYTES * 2 + b"SELECT 1\n"
-            + SQL_INDENT_BYTES * 2 + b"FROM other o\n"
-            + SQL_INDENT_BYTES * 2 + b"WHERE\n"
-            + SQL_INDENT_BYTES * 3 + b"o.id = t.id AND o.active = true AND o.kind = 'ranked'\n"
-            + SQL_INDENT_BYTES * 1 + b")\n"
+            + SQL_INDENT_BYTES * 1
+            + b"(\n"
+            + SQL_INDENT_BYTES * 2
+            + b"a = 1\n"
+            + SQL_INDENT_BYTES * 2
+            + b"AND EXISTS (\n"
+            + SQL_INDENT_BYTES * 2
+            + b"SELECT 1\n"
+            + SQL_INDENT_BYTES * 2
+            + b"FROM other o\n"
+            + SQL_INDENT_BYTES * 2
+            + b"WHERE\n"
+            + SQL_INDENT_BYTES * 3
+            + b"o.id = t.id AND o.active = true AND o.kind = 'ranked'\n"
+            + SQL_INDENT_BYTES * 1
+            + b")\n"
             b")"
         )
         self.assertEqual(out.stdout, expected_select)
@@ -267,7 +292,10 @@ class BinaryTests(unittest.TestCase):
         )
         out_commas = run("format", "--dialect", "postgresql", sql=with_commas)
         self.assertEqual(out_commas.returncode, 0)
-        self.assertIn(b"coalesce(display_name || '#' || public_tag::text, 'unknown_player_name_placeholder_value')", out_commas.stdout)
+        self.assertIn(
+            b"coalesce(display_name || '#' || public_tag::text, 'unknown_player_name_placeholder_value')",
+            out_commas.stdout,
+        )
 
     def test_select_inline_vs_wrapped_width_limit(self):
         short_select = run("format", "--dialect", "postgresql", sql=b"SELECT 1 FROM t")

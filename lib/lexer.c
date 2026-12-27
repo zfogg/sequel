@@ -81,34 +81,37 @@ static int sequel_lexer_append_diagnostic(sequel_lexed_document_t *document, seq
   return 1;
 }
 
-static size_t sequel_lexer_scan_quoted(const char *source, size_t length, size_t start, char quote, bool allow_backslash_escape) {
+static size_t sequel_lexer_scan_quoted(const char *source, size_t length, size_t start, char quote, bool allow_backslash_escape, bool *terminated, bool *ambiguous_escape) {
+  *terminated = false;
+  if (ambiguous_escape)
+    *ambiguous_escape = false;
   size_t i = start + 1;
   while (i < length) {
-    if (allow_backslash_escape && source[i] == '\\' && i + 1 < length) {
-      i += 2;
-      continue;
+    if (allow_backslash_escape && source[i] == '\\') {
+      if (i + 1 < length) {
+        i += 2;
+        continue;
+      }
+      return length;
     }
     if (source[i] == quote) {
+      if (!allow_backslash_escape && quote == '\'' && ambiguous_escape) {
+        size_t backslashes = 0;
+        for (size_t b = i; b > start + 1 && source[b - 1] == '\\'; --b)
+          ++backslashes;
+        if (backslashes & 1u)
+          *ambiguous_escape = true;
+      }
       if (i + 1 < length && source[i + 1] == quote) {
         i += 2;
         continue;
       }
+      *terminated = true;
       return i + 1;
     }
     ++i;
   }
   return length;
-}
-
-static int sequel_lexer_quoted_token_is_terminated(const char *source, size_t start, size_t end, size_t length, char quote, bool allow_backslash_escape) {
-  if (end <= start + 1 || end != length || source[end - 1] != quote)
-    return 0;
-  if (!allow_backslash_escape)
-    return 1;
-  size_t backslashes = 0;
-  for (size_t i = end - 1; i > start && source[i - 1] == '\\'; --i)
-    ++backslashes;
-  return (backslashes & 1u) == 0;
 }
 
 void sequel_parse_options_init(sequel_parse_options_t *options) {
@@ -179,16 +182,23 @@ static sequel_status_t sequel_lexer_finalize_token(sequel_lexed_document_t *docu
                           .keyword_id = kind == SEQUEL_TOKEN_KEYWORD ? sequel_dialect_keyword_id(dialect, source + start, end - start) : 0,
                           .dialect_id = (uint32_t)dialect};
   if (flags & SEQUEL_TOKEN_FLAG_UNTERMINATED) {
-    sequel_diagnostic_code_t code = kind == SEQUEL_TOKEN_BLOCK_COMMENT && (flags & SEQUEL_TOKEN_FLAG_RECOVERED) ? SEQUEL_DIAG_NESTING_LIMIT
-                                    : kind == SEQUEL_TOKEN_BLOCK_COMMENT                                        ? SEQUEL_DIAG_UNTERMINATED_COMMENT
-                                    : kind == SEQUEL_TOKEN_QUOTED_IDENTIFIER                                    ? SEQUEL_DIAG_UNTERMINATED_IDENTIFIER
-                                    : kind == SEQUEL_TOKEN_PARAMETER                                            ? SEQUEL_DIAG_UNTERMINATED_PARAMETER
-                                                                                                                : SEQUEL_DIAG_UNTERMINATED_STRING;
+    sequel_diagnostic_code_t code = kind == SEQUEL_TOKEN_BLOCK_COMMENT && (flags & SEQUEL_TOKEN_FLAG_RECOVERED) && dialect != SEQUEL_MYSQL ? SEQUEL_DIAG_NESTING_LIMIT
+                                    : kind == SEQUEL_TOKEN_BLOCK_COMMENT                                                                   ? SEQUEL_DIAG_UNTERMINATED_COMMENT
+                                    : kind == SEQUEL_TOKEN_QUOTED_IDENTIFIER                                                               ? SEQUEL_DIAG_UNTERMINATED_IDENTIFIER
+                                    : kind == SEQUEL_TOKEN_PARAMETER                                                                       ? SEQUEL_DIAG_UNTERMINATED_PARAMETER
+                                                                                                                                           : SEQUEL_DIAG_UNTERMINATED_STRING;
+    if (!sequel_lexer_append_diagnostic(document, code, token.range, diagnostic_limit))
+      return SEQUEL_ERR_NOMEM;
+  } else if ((kind == SEQUEL_TOKEN_STRING || kind == SEQUEL_TOKEN_BLOCK_COMMENT) && (flags & SEQUEL_TOKEN_FLAG_RECOVERED)) {
+    sequel_diagnostic_code_t code = kind == SEQUEL_TOKEN_BLOCK_COMMENT && dialect != SEQUEL_MYSQL ? SEQUEL_DIAG_NESTING_LIMIT : SEQUEL_DIAG_AMBIGUOUS_LITERAL;
     if (!sequel_lexer_append_diagnostic(document, code, token.range, diagnostic_limit))
       return SEQUEL_ERR_NOMEM;
   }
-  if (kind == SEQUEL_TOKEN_ERROR && !sequel_lexer_append_diagnostic(document, SEQUEL_DIAG_INVALID_ARGUMENT, token.range, diagnostic_limit))
-    return SEQUEL_ERR_NOMEM;
+  if (kind == SEQUEL_TOKEN_ERROR) {
+    sequel_diagnostic_code_t code = (end - start == 2 && source[start] == '*' && source[start + 1] == '/') ? SEQUEL_DIAG_UNMATCHED_CLOSE : SEQUEL_DIAG_INVALID_ARGUMENT;
+    if (!sequel_lexer_append_diagnostic(document, code, token.range, diagnostic_limit))
+      return SEQUEL_ERR_NOMEM;
+  }
   return sequel_lexer_append_token(document, token, token_limit) ? SEQUEL_OK : SEQUEL_ERR_LIMIT;
 }
 
@@ -224,11 +234,16 @@ static sequel_status_t sequel_lexer_scan_document(const sequel_source_view_t *so
       i += 2;
       size_t depth = 1;
       size_t max_depth = 1;
+      bool ambiguous_nested = false;
       while (i + 1 < source->length && depth) {
-        if (nested_comments && source->data[i] == '/' && source->data[i + 1] == '*') {
-          ++depth;
-          if (depth > max_depth)
-            max_depth = depth;
+        if (source->data[i] == '/' && source->data[i + 1] == '*') {
+          if (nested_comments) {
+            ++depth;
+            if (depth > max_depth)
+              max_depth = depth;
+          } else {
+            ambiguous_nested = true;
+          }
           i += 2;
         } else if (source->data[i] == '*' && source->data[i + 1] == '/') {
           --depth;
@@ -241,11 +256,11 @@ static sequel_status_t sequel_lexer_scan_document(const sequel_source_view_t *so
       i = terminated ? i : source->length;
       kind = SEQUEL_TOKEN_BLOCK_COMMENT;
       flags = SEQUEL_TOKEN_FLAG_COMMENT;
-      if (max_depth > (size_t)SEQUEL_DEPTH_MAX)
+      if (max_depth > (size_t)SEQUEL_DEPTH_MAX || ambiguous_nested)
         flags |= SEQUEL_TOKEN_FLAG_RECOVERED;
       if (!terminated)
         flags |= SEQUEL_TOKEN_FLAG_UNTERMINATED;
-      if (!settings->retain_comments)
+      if (!settings->retain_comments && !(flags & (SEQUEL_TOKEN_FLAG_UNTERMINATED | SEQUEL_TOKEN_FLAG_RECOVERED)))
         continue;
     } else if (source->data[i] == '/' && i + 1 < source->length && source->data[i + 1] == '/' && settings->dialect == SEQUEL_CLICKHOUSE) {
       i += 2;
@@ -268,10 +283,11 @@ static sequel_status_t sequel_lexer_scan_document(const sequel_source_view_t *so
       while (prefix_end < source->length && sequel_lexer_is_word_part((unsigned char)source->data[prefix_end]))
         ++prefix_end;
       if (prefix_end < source->length && source->data[prefix_end] == '\'') {
-        i = sequel_lexer_scan_quoted(source->data, source->length, prefix_end, '\'', true);
+        bool terminated = false;
+        i = sequel_lexer_scan_quoted(source->data, source->length, prefix_end, '\'', true, &terminated, NULL);
         kind = SEQUEL_TOKEN_STRING;
         flags = SEQUEL_TOKEN_FLAG_LITERAL | SEQUEL_TOKEN_FLAG_DIALECT_SPECIFIC;
-        if (i == source->length && !sequel_lexer_quoted_token_is_terminated(source->data, prefix_end, i, source->length, '\'', true))
+        if (!terminated)
           flags |= SEQUEL_TOKEN_FLAG_UNTERMINATED;
       } else {
         ++i;
@@ -290,6 +306,8 @@ static sequel_status_t sequel_lexer_scan_document(const sequel_source_view_t *so
       if (i + 2 < source->length) {
         i += 3;
         terminated = true;
+      } else {
+        i = source->length;
       }
       kind = opener == 0x98 ? SEQUEL_TOKEN_STRING : SEQUEL_TOKEN_QUOTED_IDENTIFIER;
       flags = opener == 0x98 ? SEQUEL_TOKEN_FLAG_LITERAL : 0;
@@ -298,22 +316,28 @@ static sequel_status_t sequel_lexer_scan_document(const sequel_source_view_t *so
     } else if ((source->data[i] == 'U' || source->data[i] == 'u') && i + 2 < source->length && source->data[i + 1] == '&' && source->data[i + 2] == '\'') {
       size_t quote_start = i + 2;
       bool allow_escape = settings->dialect == SEQUEL_MYSQL || settings->dialect == SEQUEL_CLICKHOUSE;
-      i = sequel_lexer_scan_quoted(source->data, source->length, quote_start, '\'', allow_escape);
+      bool terminated = false, ambiguous_escape = false;
+      i = sequel_lexer_scan_quoted(source->data, source->length, quote_start, '\'', allow_escape, &terminated, &ambiguous_escape);
       kind = SEQUEL_TOKEN_STRING;
       flags = SEQUEL_TOKEN_FLAG_LITERAL | SEQUEL_TOKEN_FLAG_DIALECT_SPECIFIC;
-      if (i == source->length && !sequel_lexer_quoted_token_is_terminated(source->data, quote_start, i, source->length, '\'', allow_escape))
+      if (!terminated)
         flags |= SEQUEL_TOKEN_FLAG_UNTERMINATED;
+      else if (ambiguous_escape)
+        flags |= SEQUEL_TOKEN_FLAG_RECOVERED;
     } else if ((source->data[i] == 'E' || source->data[i] == 'e' || source->data[i] == 'B' || source->data[i] == 'b' || source->data[i] == 'X' || source->data[i] == 'x' || source->data[i] == 'N' ||
                 source->data[i] == 'n') &&
                i + 1 < source->length && source->data[i + 1] == '\'') {
       size_t quote_start = i + 1;
       bool is_escape_string = source->data[i] == 'E' || source->data[i] == 'e';
       bool allow_escape = is_escape_string || settings->dialect == SEQUEL_MYSQL || settings->dialect == SEQUEL_CLICKHOUSE;
-      i = sequel_lexer_scan_quoted(source->data, source->length, quote_start, '\'', allow_escape);
+      bool terminated = false, ambiguous_escape = false;
+      i = sequel_lexer_scan_quoted(source->data, source->length, quote_start, '\'', allow_escape, &terminated, &ambiguous_escape);
       kind = SEQUEL_TOKEN_STRING;
       flags = SEQUEL_TOKEN_FLAG_LITERAL | SEQUEL_TOKEN_FLAG_DIALECT_SPECIFIC;
-      if (i == source->length && !sequel_lexer_quoted_token_is_terminated(source->data, quote_start, i, source->length, '\'', allow_escape))
+      if (!terminated)
         flags |= SEQUEL_TOKEN_FLAG_UNTERMINATED;
+      else if (ambiguous_escape)
+        flags |= SEQUEL_TOKEN_FLAG_RECOVERED;
     } else if (source->data[i] == '$' && settings->dialect == SEQUEL_CLICKHOUSE) {
       size_t delimiter_end = i + 1;
       while (delimiter_end < source->length && (isalnum((unsigned char)source->data[delimiter_end]) || source->data[delimiter_end] == '_'))
@@ -330,6 +354,8 @@ static sequel_status_t sequel_lexer_scan_document(const sequel_source_view_t *so
           }
           ++i;
         }
+        if (!terminated)
+          i = source->length;
         kind = SEQUEL_TOKEN_STRING;
         flags = SEQUEL_TOKEN_FLAG_LITERAL | SEQUEL_TOKEN_FLAG_DIALECT_SPECIFIC;
         if (!terminated)
@@ -351,13 +377,16 @@ static sequel_status_t sequel_lexer_scan_document(const sequel_source_view_t *so
         flags |= SEQUEL_TOKEN_FLAG_LITERAL;
     } else if (source->data[i] == '\'' || source->data[i] == '"' || source->data[i] == '`' || (source->data[i] == '[' && sequel_dialect_definition(settings->dialect)->supports_bracket_identifiers)) {
       char quote = source->data[i++];
-      bool allow_escape = (settings->dialect == SEQUEL_MYSQL && (quote == '\'' || quote == '"')) || (settings->dialect == SEQUEL_CLICKHOUSE && quote == '\'');
+      bool allow_escape = (settings->dialect == SEQUEL_MYSQL && (quote == '\'' || quote == '"')) || (settings->dialect == SEQUEL_CLICKHOUSE && (quote == '\'' || quote == '"' || quote == '`'));
       char closing_quote = quote == '[' ? ']' : quote;
-      i = sequel_lexer_scan_quoted(source->data, source->length, start, closing_quote, allow_escape);
+      bool terminated = false, ambiguous_escape = false;
+      i = sequel_lexer_scan_quoted(source->data, source->length, start, closing_quote, allow_escape, &terminated, &ambiguous_escape);
       kind = quote == '\'' || (quote == '"' && settings->dialect == SEQUEL_MYSQL) ? SEQUEL_TOKEN_STRING : SEQUEL_TOKEN_QUOTED_IDENTIFIER;
       flags = (kind == SEQUEL_TOKEN_STRING ? SEQUEL_TOKEN_FLAG_LITERAL : 0) | ((quote == '"' && settings->dialect == SEQUEL_MYSQL) ? SEQUEL_TOKEN_FLAG_DIALECT_SPECIFIC : 0);
-      if (i == source->length && !sequel_lexer_quoted_token_is_terminated(source->data, start, i, source->length, closing_quote, allow_escape))
+      if (!terminated)
         flags |= SEQUEL_TOKEN_FLAG_UNTERMINATED;
+      else if (ambiguous_escape)
+        flags |= SEQUEL_TOKEN_FLAG_RECOVERED;
     } else if (isdigit((unsigned char)source->data[i]) || (source->data[i] == '.' && i + 1 < source->length && isdigit((unsigned char)source->data[i + 1]))) {
       ++i;
       if (source->data[start] == '0' && i < source->length && (source->data[i] == 'x' || source->data[i] == 'X'))
@@ -526,9 +555,19 @@ static sequel_status_t sequel_lexer_scan_document(const sequel_source_view_t *so
           ++i;
         kind = SEQUEL_TOKEN_OPERATOR;
       }
+    } else if (source->data[i] == '*' && i + 1 < source->length && source->data[i + 1] == '/' && !(i + 2 < source->length && source->data[i + 2] == '*')) {
+      i += 2;
+      kind = SEQUEL_TOKEN_ERROR;
+      flags = SEQUEL_TOKEN_FLAG_RECOVERED;
     } else if (sequel_lexer_is_operator_char((unsigned char)source->data[i])) {
       ++i;
       while (i < source->length && sequel_lexer_is_operator_char((unsigned char)source->data[i])) {
+        if (source->data[i] == '/' && i + 1 < source->length && source->data[i + 1] == '*')
+          break;
+        if (source->data[i] == '-' && i + 1 < source->length && source->data[i + 1] == '-')
+          break;
+        if (source->data[i] == '*' && i + 1 < source->length && source->data[i + 1] == '/' && !(i + 2 < source->length && source->data[i + 2] == '*'))
+          break;
         if (source->data[i] == '/' && i + 1 < source->length && source->data[i + 1] == '/' && settings->dialect == SEQUEL_CLICKHOUSE)
           break;
         if (source->data[i] == '%' && i + 1 < source->length && (source->data[i + 1] == 's' || source->data[i + 1] == '('))

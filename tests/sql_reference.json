@@ -120,42 +120,42 @@
     "operation": "SELECT"
   },
   {
-    "query": "-- name: FindBars :many\nWITH recent AS (SELECT * FROM bars WHERE ts\u003e$1) SELECT * FROM recent",
+    "query": "-- name: FindBars :many\nWITH recent AS (SELECT * FROM bars WHERE ts>$1) SELECT * FROM recent",
     "dialect": 0,
     "safe": true,
-    "text": "WITH recent AS (SELECT * FROM bars WHERE ts\u003e?) SELECT * FROM recent",
+    "text": "WITH recent AS (SELECT * FROM bars WHERE ts>?) SELECT * FROM recent",
     "summary": "WITH recent AS (SELECT … FROM bars WHERE …) SELECT … FROM recent",
     "operation": "SELECT"
   },
   {
-    "query": "-- name: FindBars :many\nWITH recent AS (SELECT * FROM bars WHERE ts\u003e$1) SELECT * FROM recent",
+    "query": "-- name: FindBars :many\nWITH recent AS (SELECT * FROM bars WHERE ts>$1) SELECT * FROM recent",
     "dialect": 1,
     "safe": true,
-    "text": "WITH recent AS (SELECT * FROM bars WHERE ts\u003e?) SELECT * FROM recent",
+    "text": "WITH recent AS (SELECT * FROM bars WHERE ts>?) SELECT * FROM recent",
     "summary": "WITH recent AS (SELECT … FROM bars WHERE …) SELECT … FROM recent",
     "operation": "SELECT"
   },
   {
-    "query": "-- name: FindBars :many\nWITH recent AS (SELECT * FROM bars WHERE ts\u003e$1) SELECT * FROM recent",
+    "query": "-- name: FindBars :many\nWITH recent AS (SELECT * FROM bars WHERE ts>$1) SELECT * FROM recent",
     "dialect": 2,
     "safe": true,
-    "text": "WITH recent AS (SELECT * FROM bars WHERE ts\u003e?) SELECT * FROM recent",
+    "text": "WITH recent AS (SELECT * FROM bars WHERE ts>?) SELECT * FROM recent",
     "summary": "WITH recent AS (SELECT … FROM bars WHERE …) SELECT … FROM recent",
     "operation": "SELECT"
   },
   {
-    "query": "-- name: FindBars :many\nWITH recent AS (SELECT * FROM bars WHERE ts\u003e$1) SELECT * FROM recent",
+    "query": "-- name: FindBars :many\nWITH recent AS (SELECT * FROM bars WHERE ts>$1) SELECT * FROM recent",
     "dialect": 3,
     "safe": true,
-    "text": "WITH recent AS (SELECT * FROM bars WHERE ts\u003e?) SELECT * FROM recent",
+    "text": "WITH recent AS (SELECT * FROM bars WHERE ts>?) SELECT * FROM recent",
     "summary": "WITH recent AS (SELECT … FROM bars WHERE …) SELECT … FROM recent",
     "operation": "SELECT"
   },
   {
-    "query": "-- name: FindBars :many\nWITH recent AS (SELECT * FROM bars WHERE ts\u003e$1) SELECT * FROM recent",
+    "query": "-- name: FindBars :many\nWITH recent AS (SELECT * FROM bars WHERE ts>$1) SELECT * FROM recent",
     "dialect": 4,
     "safe": true,
-    "text": "WITH recent AS (SELECT * FROM bars WHERE ts\u003e?) SELECT * FROM recent",
+    "text": "WITH recent AS (SELECT * FROM bars WHERE ts>?) SELECT * FROM recent",
     "summary": "WITH recent AS (SELECT … FROM bars WHERE …) SELECT … FROM recent",
     "operation": "SELECT"
   },
@@ -200,42 +200,42 @@
     "operation": "SELECT"
   },
   {
-    "query": "-- name: GetBars :many\nSELECT * FROM bars WHERE symbol = $1 AND n \u003e 42",
+    "query": "-- name: GetBars :many\nSELECT * FROM bars WHERE symbol = $1 AND n > 42",
     "dialect": 0,
     "safe": true,
-    "text": "SELECT * FROM bars WHERE symbol = ? AND n \u003e ?",
+    "text": "SELECT * FROM bars WHERE symbol = ? AND n > ?",
     "summary": "SELECT … FROM bars WHERE …",
     "operation": "SELECT"
   },
   {
-    "query": "-- name: GetBars :many\nSELECT * FROM bars WHERE symbol = $1 AND n \u003e 42",
+    "query": "-- name: GetBars :many\nSELECT * FROM bars WHERE symbol = $1 AND n > 42",
     "dialect": 1,
     "safe": true,
-    "text": "SELECT * FROM bars WHERE symbol = ? AND n \u003e ?",
+    "text": "SELECT * FROM bars WHERE symbol = ? AND n > ?",
     "summary": "SELECT … FROM bars WHERE …",
     "operation": "SELECT"
   },
   {
-    "query": "-- name: GetBars :many\nSELECT * FROM bars WHERE symbol = $1 AND n \u003e 42",
+    "query": "-- name: GetBars :many\nSELECT * FROM bars WHERE symbol = $1 AND n > 42",
     "dialect": 2,
     "safe": true,
-    "text": "SELECT * FROM bars WHERE symbol = ? AND n \u003e ?",
+    "text": "SELECT * FROM bars WHERE symbol = ? AND n > ?",
     "summary": "SELECT … FROM bars WHERE …",
     "operation": "SELECT"
   },
   {
-    "query": "-- name: GetBars :many\nSELECT * FROM bars WHERE symbol = $1 AND n \u003e 42",
+    "query": "-- name: GetBars :many\nSELECT * FROM bars WHERE symbol = $1 AND n > 42",
     "dialect": 3,
     "safe": true,
-    "text": "SELECT * FROM bars WHERE symbol = ? AND n \u003e ?",
+    "text": "SELECT * FROM bars WHERE symbol = ? AND n > ?",
     "summary": "SELECT … FROM bars WHERE …",
     "operation": "SELECT"
   },
   {
-    "query": "-- name: GetBars :many\nSELECT * FROM bars WHERE symbol = $1 AND n \u003e 42",
+    "query": "-- name: GetBars :many\nSELECT * FROM bars WHERE symbol = $1 AND n > 42",
     "dialect": 4,
     "safe": true,
-    "text": "SELECT * FROM bars WHERE symbol = ? AND n \u003e ?",
+    "text": "SELECT * FROM bars WHERE symbol = ? AND n > ?",
     "summary": "SELECT … FROM bars WHERE …",
     "operation": "SELECT"
   },
@@ -1083,7 +1083,7 @@
     "query": "INSERT INTO a SELECT unnest(CASE WHEN cardinality($1::text[]) = 0 THEN ARRAY[cardinality($2::text[])] ELSE $1 END) ON CONFLICT(id) DO NOTHING",
     "dialect": 0,
     "safe": true,
-    "text": "INSERT INTO a SELECT unnest(CASE WHEN cardinality(?::text[]) = ? THEN ARRAY[cardinality($2::text[])] ELSE ? END) ON CONFLICT(id) DO NOTHING",
+    "text": "INSERT INTO a SELECT unnest(CASE WHEN cardinality(?::text[]) = ? THEN ARRAY[cardinality(?::text[])] ELSE ? END) ON CONFLICT(id) DO NOTHING",
     "summary": "INSERT INTO a SELECT unnest(…)",
     "operation": "INSERT"
   },
@@ -1722,34 +1722,34 @@
   {
     "query": "SELECT 'a\\'secret\\'b'",
     "dialect": 0,
-    "safe": true,
-    "text": "SELECT ?",
-    "summary": "SELECT ?",
-    "operation": "SELECT"
+    "safe": false,
+    "text": "",
+    "summary": "SQL",
+    "operation": ""
   },
   {
     "query": "SELECT 'a\\'secret\\'b'",
     "dialect": 1,
-    "safe": true,
-    "text": "SELECT ?",
-    "summary": "SELECT ?",
-    "operation": "SELECT"
+    "safe": false,
+    "text": "",
+    "summary": "SQL",
+    "operation": ""
   },
   {
     "query": "SELECT 'a\\'secret\\'b'",
     "dialect": 2,
-    "safe": true,
-    "text": "SELECT ?",
-    "summary": "SELECT ?",
-    "operation": "SELECT"
+    "safe": false,
+    "text": "",
+    "summary": "SQL",
+    "operation": ""
   },
   {
     "query": "SELECT 'a\\'secret\\'b'",
     "dialect": 3,
-    "safe": true,
-    "text": "SELECT ?",
-    "summary": "SELECT ?",
-    "operation": "SELECT"
+    "safe": false,
+    "text": "",
+    "summary": "SQL",
+    "operation": ""
   },
   {
     "query": "SELECT 'a\\'secret\\'b'",
@@ -2240,123 +2240,123 @@
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM a JOIN b ON CASE WHEN a.id\u003e1 THEN b.id ELSE a.id END=a.id LEFT JOIN c USING(id)",
+    "query": "SELECT * FROM a JOIN b ON CASE WHEN a.id>1 THEN b.id ELSE a.id END=a.id LEFT JOIN c USING(id)",
     "dialect": 0,
     "safe": true,
-    "text": "SELECT * FROM a JOIN b ON CASE WHEN a.id\u003e? THEN b.id ELSE a.id END=a.id LEFT JOIN c USING(id)",
-    "summary": "SELECT … FROM a JOIN b ON CASE WHEN a.id\u003e? THEN b.id ELSE a.id END=a.id LEFT JOIN c USING (id)",
+    "text": "SELECT * FROM a JOIN b ON CASE WHEN a.id>? THEN b.id ELSE a.id END=a.id LEFT JOIN c USING(id)",
+    "summary": "SELECT … FROM a JOIN b ON CASE WHEN a.id>? THEN b.id ELSE a.id END=a.id LEFT JOIN c USING (id)",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM a JOIN b ON CASE WHEN a.id\u003e1 THEN b.id ELSE a.id END=a.id LEFT JOIN c USING(id)",
+    "query": "SELECT * FROM a JOIN b ON CASE WHEN a.id>1 THEN b.id ELSE a.id END=a.id LEFT JOIN c USING(id)",
     "dialect": 1,
     "safe": true,
-    "text": "SELECT * FROM a JOIN b ON CASE WHEN a.id\u003e? THEN b.id ELSE a.id END=a.id LEFT JOIN c USING(id)",
-    "summary": "SELECT … FROM a JOIN b ON CASE WHEN a.id\u003e? THEN b.id ELSE a.id END=a.id LEFT JOIN c USING (id)",
+    "text": "SELECT * FROM a JOIN b ON CASE WHEN a.id>? THEN b.id ELSE a.id END=a.id LEFT JOIN c USING(id)",
+    "summary": "SELECT … FROM a JOIN b ON CASE WHEN a.id>? THEN b.id ELSE a.id END=a.id LEFT JOIN c USING (id)",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM a JOIN b ON CASE WHEN a.id\u003e1 THEN b.id ELSE a.id END=a.id LEFT JOIN c USING(id)",
+    "query": "SELECT * FROM a JOIN b ON CASE WHEN a.id>1 THEN b.id ELSE a.id END=a.id LEFT JOIN c USING(id)",
     "dialect": 2,
     "safe": true,
-    "text": "SELECT * FROM a JOIN b ON CASE WHEN a.id\u003e? THEN b.id ELSE a.id END=a.id LEFT JOIN c USING(id)",
-    "summary": "SELECT … FROM a JOIN b ON CASE WHEN a.id\u003e? THEN b.id ELSE a.id END=a.id LEFT JOIN c USING (id)",
+    "text": "SELECT * FROM a JOIN b ON CASE WHEN a.id>? THEN b.id ELSE a.id END=a.id LEFT JOIN c USING(id)",
+    "summary": "SELECT … FROM a JOIN b ON CASE WHEN a.id>? THEN b.id ELSE a.id END=a.id LEFT JOIN c USING (id)",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM a JOIN b ON CASE WHEN a.id\u003e1 THEN b.id ELSE a.id END=a.id LEFT JOIN c USING(id)",
+    "query": "SELECT * FROM a JOIN b ON CASE WHEN a.id>1 THEN b.id ELSE a.id END=a.id LEFT JOIN c USING(id)",
     "dialect": 3,
     "safe": true,
-    "text": "SELECT * FROM a JOIN b ON CASE WHEN a.id\u003e? THEN b.id ELSE a.id END=a.id LEFT JOIN c USING(id)",
-    "summary": "SELECT … FROM a JOIN b ON CASE WHEN a.id\u003e? THEN b.id ELSE a.id END=a.id LEFT JOIN c USING (id)",
+    "text": "SELECT * FROM a JOIN b ON CASE WHEN a.id>? THEN b.id ELSE a.id END=a.id LEFT JOIN c USING(id)",
+    "summary": "SELECT … FROM a JOIN b ON CASE WHEN a.id>? THEN b.id ELSE a.id END=a.id LEFT JOIN c USING (id)",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM a JOIN b ON CASE WHEN a.id\u003e1 THEN b.id ELSE a.id END=a.id LEFT JOIN c USING(id)",
+    "query": "SELECT * FROM a JOIN b ON CASE WHEN a.id>1 THEN b.id ELSE a.id END=a.id LEFT JOIN c USING(id)",
     "dialect": 4,
     "safe": true,
-    "text": "SELECT * FROM a JOIN b ON CASE WHEN a.id\u003e? THEN b.id ELSE a.id END=a.id LEFT JOIN c USING(id)",
-    "summary": "SELECT … FROM a JOIN b ON CASE WHEN a.id\u003e? THEN b.id ELSE a.id END=a.id LEFT JOIN c USING (id)",
+    "text": "SELECT * FROM a JOIN b ON CASE WHEN a.id>? THEN b.id ELSE a.id END=a.id LEFT JOIN c USING(id)",
+    "summary": "SELECT … FROM a JOIN b ON CASE WHEN a.id>? THEN b.id ELSE a.id END=a.id LEFT JOIN c USING (id)",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM a JOIN b ON CASE WHEN b.n \u003e 123 THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
+    "query": "SELECT * FROM a JOIN b ON CASE WHEN b.n > 123 THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
     "dialect": 0,
     "safe": true,
-    "text": "SELECT * FROM a JOIN b ON CASE WHEN b.n \u003e ? THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
-    "summary": "SELECT … FROM a JOIN b ON CASE WHEN b.n \u003e ? THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
+    "text": "SELECT * FROM a JOIN b ON CASE WHEN b.n > ? THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
+    "summary": "SELECT … FROM a JOIN b ON CASE WHEN b.n > ? THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM a JOIN b ON CASE WHEN b.n \u003e 123 THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
+    "query": "SELECT * FROM a JOIN b ON CASE WHEN b.n > 123 THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
     "dialect": 1,
     "safe": true,
-    "text": "SELECT * FROM a JOIN b ON CASE WHEN b.n \u003e ? THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
-    "summary": "SELECT … FROM a JOIN b ON CASE WHEN b.n \u003e ? THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
+    "text": "SELECT * FROM a JOIN b ON CASE WHEN b.n > ? THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
+    "summary": "SELECT … FROM a JOIN b ON CASE WHEN b.n > ? THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM a JOIN b ON CASE WHEN b.n \u003e 123 THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
+    "query": "SELECT * FROM a JOIN b ON CASE WHEN b.n > 123 THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
     "dialect": 2,
     "safe": true,
-    "text": "SELECT * FROM a JOIN b ON CASE WHEN b.n \u003e ? THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
-    "summary": "SELECT … FROM a JOIN b ON CASE WHEN b.n \u003e ? THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
+    "text": "SELECT * FROM a JOIN b ON CASE WHEN b.n > ? THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
+    "summary": "SELECT … FROM a JOIN b ON CASE WHEN b.n > ? THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM a JOIN b ON CASE WHEN b.n \u003e 123 THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
+    "query": "SELECT * FROM a JOIN b ON CASE WHEN b.n > 123 THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
     "dialect": 3,
     "safe": true,
-    "text": "SELECT * FROM a JOIN b ON CASE WHEN b.n \u003e ? THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
-    "summary": "SELECT … FROM a JOIN b ON CASE WHEN b.n \u003e ? THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
+    "text": "SELECT * FROM a JOIN b ON CASE WHEN b.n > ? THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
+    "summary": "SELECT … FROM a JOIN b ON CASE WHEN b.n > ? THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM a JOIN b ON CASE WHEN b.n \u003e 123 THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
+    "query": "SELECT * FROM a JOIN b ON CASE WHEN b.n > 123 THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
     "dialect": 4,
     "safe": true,
-    "text": "SELECT * FROM a JOIN b ON CASE WHEN b.n \u003e ? THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
-    "summary": "SELECT … FROM a JOIN b ON CASE WHEN b.n \u003e ? THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
+    "text": "SELECT * FROM a JOIN b ON CASE WHEN b.n > ? THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
+    "summary": "SELECT … FROM a JOIN b ON CASE WHEN b.n > ? THEN a.id ELSE b.id END = a.id LEFT JOIN c ON c.id IS NOT DISTINCT FROM b.id",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM a JOIN b ON b.id IN (SELECT id FROM c JOIN d USING(id) LIMIT 1) AND b.ts \u003e= now() - interval 'secret'",
+    "query": "SELECT * FROM a JOIN b ON b.id IN (SELECT id FROM c JOIN d USING(id) LIMIT 1) AND b.ts >= now() - interval 'secret'",
     "dialect": 0,
     "safe": true,
-    "text": "SELECT * FROM a JOIN b ON b.id IN (SELECT id FROM c JOIN d USING(id) LIMIT ?) AND b.ts \u003e= now() - interval ?",
-    "summary": "SELECT … FROM a JOIN b ON b.id IN (SELECT … FROM c JOIN d USING (id) LIMIT 1) AND b.ts \u003e= now() - interval ?",
+    "text": "SELECT * FROM a JOIN b ON b.id IN (SELECT id FROM c JOIN d USING(id) LIMIT ?) AND b.ts >= now() - interval ?",
+    "summary": "SELECT … FROM a JOIN b ON b.id IN (SELECT … FROM c JOIN d USING (id) LIMIT 1) AND b.ts >= now() - interval ?",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM a JOIN b ON b.id IN (SELECT id FROM c JOIN d USING(id) LIMIT 1) AND b.ts \u003e= now() - interval 'secret'",
+    "query": "SELECT * FROM a JOIN b ON b.id IN (SELECT id FROM c JOIN d USING(id) LIMIT 1) AND b.ts >= now() - interval 'secret'",
     "dialect": 1,
     "safe": true,
-    "text": "SELECT * FROM a JOIN b ON b.id IN (SELECT id FROM c JOIN d USING(id) LIMIT ?) AND b.ts \u003e= now() - interval ?",
-    "summary": "SELECT … FROM a JOIN b ON b.id IN (SELECT … FROM c JOIN d USING (id) LIMIT 1) AND b.ts \u003e= now() - interval ?",
+    "text": "SELECT * FROM a JOIN b ON b.id IN (SELECT id FROM c JOIN d USING(id) LIMIT ?) AND b.ts >= now() - interval ?",
+    "summary": "SELECT … FROM a JOIN b ON b.id IN (SELECT … FROM c JOIN d USING (id) LIMIT 1) AND b.ts >= now() - interval ?",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM a JOIN b ON b.id IN (SELECT id FROM c JOIN d USING(id) LIMIT 1) AND b.ts \u003e= now() - interval 'secret'",
+    "query": "SELECT * FROM a JOIN b ON b.id IN (SELECT id FROM c JOIN d USING(id) LIMIT 1) AND b.ts >= now() - interval 'secret'",
     "dialect": 2,
     "safe": true,
-    "text": "SELECT * FROM a JOIN b ON b.id IN (SELECT id FROM c JOIN d USING(id) LIMIT ?) AND b.ts \u003e= now() - interval ?",
-    "summary": "SELECT … FROM a JOIN b ON b.id IN (SELECT … FROM c JOIN d USING (id) LIMIT 1) AND b.ts \u003e= now() - interval ?",
+    "text": "SELECT * FROM a JOIN b ON b.id IN (SELECT id FROM c JOIN d USING(id) LIMIT ?) AND b.ts >= now() - interval ?",
+    "summary": "SELECT … FROM a JOIN b ON b.id IN (SELECT … FROM c JOIN d USING (id) LIMIT 1) AND b.ts >= now() - interval ?",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM a JOIN b ON b.id IN (SELECT id FROM c JOIN d USING(id) LIMIT 1) AND b.ts \u003e= now() - interval 'secret'",
+    "query": "SELECT * FROM a JOIN b ON b.id IN (SELECT id FROM c JOIN d USING(id) LIMIT 1) AND b.ts >= now() - interval 'secret'",
     "dialect": 3,
     "safe": true,
-    "text": "SELECT * FROM a JOIN b ON b.id IN (SELECT id FROM c JOIN d USING(id) LIMIT ?) AND b.ts \u003e= now() - interval ?",
-    "summary": "SELECT … FROM a JOIN b ON b.id IN (SELECT … FROM c JOIN d USING (id) LIMIT 1) AND b.ts \u003e= now() - interval ?",
+    "text": "SELECT * FROM a JOIN b ON b.id IN (SELECT id FROM c JOIN d USING(id) LIMIT ?) AND b.ts >= now() - interval ?",
+    "summary": "SELECT … FROM a JOIN b ON b.id IN (SELECT … FROM c JOIN d USING (id) LIMIT 1) AND b.ts >= now() - interval ?",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM a JOIN b ON b.id IN (SELECT id FROM c JOIN d USING(id) LIMIT 1) AND b.ts \u003e= now() - interval 'secret'",
+    "query": "SELECT * FROM a JOIN b ON b.id IN (SELECT id FROM c JOIN d USING(id) LIMIT 1) AND b.ts >= now() - interval 'secret'",
     "dialect": 4,
     "safe": true,
-    "text": "SELECT * FROM a JOIN b ON b.id IN (SELECT id FROM c JOIN d USING(id) LIMIT ?) AND b.ts \u003e= now() - interval ?",
-    "summary": "SELECT … FROM a JOIN b ON b.id IN (SELECT … FROM c JOIN d USING (id) LIMIT 1) AND b.ts \u003e= now() - interval ?",
+    "text": "SELECT * FROM a JOIN b ON b.id IN (SELECT id FROM c JOIN d USING(id) LIMIT ?) AND b.ts >= now() - interval ?",
+    "summary": "SELECT … FROM a JOIN b ON b.id IN (SELECT … FROM c JOIN d USING (id) LIMIT 1) AND b.ts >= now() - interval ?",
     "operation": "SELECT"
   },
   {
@@ -2443,8 +2443,8 @@
     "query": "SELECT * FROM a JOIN b ON b.tags = ARRAY['secret', 'private'] AND b.ids[123] = 456",
     "dialect": 0,
     "safe": true,
-    "text": "SELECT * FROM a JOIN b ON b.tags = ARRAY['secret', 'private'] AND b.ids[123] = ?",
-    "summary": "SELECT … FROM a JOIN b ON b.tags = ARRAY['secret', 'private'] AND b.ids[123] = ?",
+    "text": "SELECT * FROM a JOIN b ON b.tags = ARRAY[?, ?] AND b.ids[?] = ?",
+    "summary": "SELECT … FROM a JOIN b ON b.tags = ARRAY[?, ?] AND b.ids[?] = ?",
     "operation": "SELECT"
   },
   {
@@ -2482,6 +2482,14 @@
   {
     "query": "SELECT * FROM a JOIN b ON b.tags=ARRAY['secret', 'private'] AND b.id IN (SELECT id FROM c LIMIT 1)",
     "dialect": 0,
+    "safe": true,
+    "text": "SELECT * FROM a JOIN b ON b.tags=ARRAY[?, ?] AND b.id IN (SELECT id FROM c LIMIT ?)",
+    "summary": "SELECT … FROM a JOIN b ON b.tags=ARRAY[?, ?] AND b.id IN (SELECT … FROM c LIMIT 1)",
+    "operation": "SELECT"
+  },
+  {
+    "query": "SELECT * FROM a JOIN b ON b.tags=ARRAY['secret', 'private'] AND b.id IN (SELECT id FROM c LIMIT 1)",
+    "dialect": 1,
     "safe": true,
     "text": "SELECT * FROM a JOIN b ON b.tags=ARRAY['secret', 'private'] AND b.id IN (SELECT id FROM c LIMIT ?)",
     "summary": "SELECT … FROM a JOIN b ON b.tags=ARRAY['secret', 'private'] AND b.id IN (SELECT … FROM c LIMIT 1)",
@@ -2489,14 +2497,6 @@
   },
   {
     "query": "SELECT * FROM a JOIN b ON b.tags=ARRAY['secret', 'private'] AND b.id IN (SELECT id FROM c LIMIT 1)",
-    "dialect": 1,
-    "safe": true,
-    "text": "SELECT * FROM a JOIN b ON b.tags=ARRAY['secret', 'private'] AND b.id IN (SELECT id FROM c LIMIT ?)",
-    "summary": "SELECT … FROM a JOIN b ON b.tags=ARRAY['secret', 'private'] AND b.id IN (SELECT … FROM c LIMIT 1)",
-    "operation": "SELECT"
-  },
-  {
-    "query": "SELECT * FROM a JOIN b ON b.tags=ARRAY['secret', 'private'] AND b.id IN (SELECT id FROM c LIMIT 1)",
     "dialect": 2,
     "safe": true,
     "text": "SELECT * FROM a JOIN b ON b.tags=ARRAY[?, ?] AND b.id IN (SELECT id FROM c LIMIT ?)",
@@ -2920,43 +2920,43 @@
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM a x LEFT JOIN b y ON x.id = y.a_id AND y.secret = 'sentinel' AND y.n \u003e= 987654 AND y.f \u003c .8765 JOIN c z USING (id, tenant_id) LIMIT 5",
+    "query": "SELECT * FROM a x LEFT JOIN b y ON x.id = y.a_id AND y.secret = 'sentinel' AND y.n >= 987654 AND y.f < .8765 JOIN c z USING (id, tenant_id) LIMIT 5",
     "dialect": 0,
     "safe": true,
-    "text": "SELECT * FROM a x LEFT JOIN b y ON x.id = y.a_id AND y.secret = ? AND y.n \u003e= ? AND y.f \u003c ? JOIN c z USING (id, tenant_id) LIMIT ?",
-    "summary": "SELECT … FROM a AS x LEFT JOIN b AS y ON x.id = y.a_id AND y.secret = ? AND y.n \u003e= ? AND y.f \u003c ? JOIN c AS z USING (id, tenant_id) LIMIT 5",
+    "text": "SELECT * FROM a x LEFT JOIN b y ON x.id = y.a_id AND y.secret = ? AND y.n >= ? AND y.f < ? JOIN c z USING (id, tenant_id) LIMIT ?",
+    "summary": "SELECT … FROM a AS x LEFT JOIN b AS y ON x.id = y.a_id AND y.secret = ? AND y.n >= ? AND y.f < ? JOIN c AS z USING (id, tenant_id) LIMIT 5",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM a x LEFT JOIN b y ON x.id = y.a_id AND y.secret = 'sentinel' AND y.n \u003e= 987654 AND y.f \u003c .8765 JOIN c z USING (id, tenant_id) LIMIT 5",
+    "query": "SELECT * FROM a x LEFT JOIN b y ON x.id = y.a_id AND y.secret = 'sentinel' AND y.n >= 987654 AND y.f < .8765 JOIN c z USING (id, tenant_id) LIMIT 5",
     "dialect": 1,
     "safe": true,
-    "text": "SELECT * FROM a x LEFT JOIN b y ON x.id = y.a_id AND y.secret = ? AND y.n \u003e= ? AND y.f \u003c ? JOIN c z USING (id, tenant_id) LIMIT ?",
-    "summary": "SELECT … FROM a AS x LEFT JOIN b AS y ON x.id = y.a_id AND y.secret = ? AND y.n \u003e= ? AND y.f \u003c ? JOIN c AS z USING (id, tenant_id) LIMIT 5",
+    "text": "SELECT * FROM a x LEFT JOIN b y ON x.id = y.a_id AND y.secret = ? AND y.n >= ? AND y.f < ? JOIN c z USING (id, tenant_id) LIMIT ?",
+    "summary": "SELECT … FROM a AS x LEFT JOIN b AS y ON x.id = y.a_id AND y.secret = ? AND y.n >= ? AND y.f < ? JOIN c AS z USING (id, tenant_id) LIMIT 5",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM a x LEFT JOIN b y ON x.id = y.a_id AND y.secret = 'sentinel' AND y.n \u003e= 987654 AND y.f \u003c .8765 JOIN c z USING (id, tenant_id) LIMIT 5",
+    "query": "SELECT * FROM a x LEFT JOIN b y ON x.id = y.a_id AND y.secret = 'sentinel' AND y.n >= 987654 AND y.f < .8765 JOIN c z USING (id, tenant_id) LIMIT 5",
     "dialect": 2,
     "safe": true,
-    "text": "SELECT * FROM a x LEFT JOIN b y ON x.id = y.a_id AND y.secret = ? AND y.n \u003e= ? AND y.f \u003c ? JOIN c z USING (id, tenant_id) LIMIT ?",
-    "summary": "SELECT … FROM a AS x LEFT JOIN b AS y ON x.id = y.a_id AND y.secret = ? AND y.n \u003e= ? AND y.f \u003c ? JOIN c AS z USING (id, tenant_id) LIMIT 5",
+    "text": "SELECT * FROM a x LEFT JOIN b y ON x.id = y.a_id AND y.secret = ? AND y.n >= ? AND y.f < ? JOIN c z USING (id, tenant_id) LIMIT ?",
+    "summary": "SELECT … FROM a AS x LEFT JOIN b AS y ON x.id = y.a_id AND y.secret = ? AND y.n >= ? AND y.f < ? JOIN c AS z USING (id, tenant_id) LIMIT 5",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM a x LEFT JOIN b y ON x.id = y.a_id AND y.secret = 'sentinel' AND y.n \u003e= 987654 AND y.f \u003c .8765 JOIN c z USING (id, tenant_id) LIMIT 5",
+    "query": "SELECT * FROM a x LEFT JOIN b y ON x.id = y.a_id AND y.secret = 'sentinel' AND y.n >= 987654 AND y.f < .8765 JOIN c z USING (id, tenant_id) LIMIT 5",
     "dialect": 3,
     "safe": true,
-    "text": "SELECT * FROM a x LEFT JOIN b y ON x.id = y.a_id AND y.secret = ? AND y.n \u003e= ? AND y.f \u003c ? JOIN c z USING (id, tenant_id) LIMIT ?",
-    "summary": "SELECT … FROM a AS x LEFT JOIN b AS y ON x.id = y.a_id AND y.secret = ? AND y.n \u003e= ? AND y.f \u003c ? JOIN c AS z USING (id, tenant_id) LIMIT 5",
+    "text": "SELECT * FROM a x LEFT JOIN b y ON x.id = y.a_id AND y.secret = ? AND y.n >= ? AND y.f < ? JOIN c z USING (id, tenant_id) LIMIT ?",
+    "summary": "SELECT … FROM a AS x LEFT JOIN b AS y ON x.id = y.a_id AND y.secret = ? AND y.n >= ? AND y.f < ? JOIN c AS z USING (id, tenant_id) LIMIT 5",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM a x LEFT JOIN b y ON x.id = y.a_id AND y.secret = 'sentinel' AND y.n \u003e= 987654 AND y.f \u003c .8765 JOIN c z USING (id, tenant_id) LIMIT 5",
+    "query": "SELECT * FROM a x LEFT JOIN b y ON x.id = y.a_id AND y.secret = 'sentinel' AND y.n >= 987654 AND y.f < .8765 JOIN c z USING (id, tenant_id) LIMIT 5",
     "dialect": 4,
     "safe": true,
-    "text": "SELECT * FROM a x LEFT JOIN b y ON x.id = y.a_id AND y.secret = ? AND y.n \u003e= ? AND y.f \u003c ? JOIN c z USING (id, tenant_id) LIMIT ?",
-    "summary": "SELECT … FROM a AS x LEFT JOIN b AS y ON x.id = y.a_id AND y.secret = ? AND y.n \u003e= ? AND y.f \u003c ? JOIN c AS z USING (id, tenant_id) LIMIT 5",
+    "text": "SELECT * FROM a x LEFT JOIN b y ON x.id = y.a_id AND y.secret = ? AND y.n >= ? AND y.f < ? JOIN c z USING (id, tenant_id) LIMIT ?",
+    "summary": "SELECT … FROM a AS x LEFT JOIN b AS y ON x.id = y.a_id AND y.secret = ? AND y.n >= ? AND y.f < ? JOIN c AS z USING (id, tenant_id) LIMIT 5",
     "operation": "SELECT"
   },
   {
@@ -3120,82 +3120,82 @@
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM accounts a JOIN orders o ON o.account_id=a.id AND o.token=$1 AND o.cost\u003e123 LIMIT $2",
+    "query": "SELECT * FROM accounts a JOIN orders o ON o.account_id=a.id AND o.token=$1 AND o.cost>123 LIMIT $2",
     "dialect": 0,
     "safe": true,
-    "text": "SELECT * FROM accounts a JOIN orders o ON o.account_id=a.id AND o.token=? AND o.cost\u003e? LIMIT ?",
-    "summary": "SELECT … FROM accounts AS a JOIN orders AS o ON o.account_id=a.id AND o.token=? AND o.cost\u003e? LIMIT ?",
+    "text": "SELECT * FROM accounts a JOIN orders o ON o.account_id=a.id AND o.token=? AND o.cost>? LIMIT ?",
+    "summary": "SELECT … FROM accounts AS a JOIN orders AS o ON o.account_id=a.id AND o.token=? AND o.cost>? LIMIT ?",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM accounts a JOIN orders o ON o.account_id=a.id AND o.token=$1 AND o.cost\u003e123 LIMIT $2",
+    "query": "SELECT * FROM accounts a JOIN orders o ON o.account_id=a.id AND o.token=$1 AND o.cost>123 LIMIT $2",
     "dialect": 1,
     "safe": true,
-    "text": "SELECT * FROM accounts a JOIN orders o ON o.account_id=a.id AND o.token=? AND o.cost\u003e? LIMIT ?",
-    "summary": "SELECT … FROM accounts AS a JOIN orders AS o ON o.account_id=a.id AND o.token=? AND o.cost\u003e? LIMIT ?",
+    "text": "SELECT * FROM accounts a JOIN orders o ON o.account_id=a.id AND o.token=? AND o.cost>? LIMIT ?",
+    "summary": "SELECT … FROM accounts AS a JOIN orders AS o ON o.account_id=a.id AND o.token=? AND o.cost>? LIMIT ?",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM accounts a JOIN orders o ON o.account_id=a.id AND o.token=$1 AND o.cost\u003e123 LIMIT $2",
+    "query": "SELECT * FROM accounts a JOIN orders o ON o.account_id=a.id AND o.token=$1 AND o.cost>123 LIMIT $2",
     "dialect": 2,
     "safe": true,
-    "text": "SELECT * FROM accounts a JOIN orders o ON o.account_id=a.id AND o.token=? AND o.cost\u003e? LIMIT ?",
-    "summary": "SELECT … FROM accounts AS a JOIN orders AS o ON o.account_id=a.id AND o.token=? AND o.cost\u003e? LIMIT ?",
+    "text": "SELECT * FROM accounts a JOIN orders o ON o.account_id=a.id AND o.token=? AND o.cost>? LIMIT ?",
+    "summary": "SELECT … FROM accounts AS a JOIN orders AS o ON o.account_id=a.id AND o.token=? AND o.cost>? LIMIT ?",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM accounts a JOIN orders o ON o.account_id=a.id AND o.token=$1 AND o.cost\u003e123 LIMIT $2",
+    "query": "SELECT * FROM accounts a JOIN orders o ON o.account_id=a.id AND o.token=$1 AND o.cost>123 LIMIT $2",
     "dialect": 3,
     "safe": true,
-    "text": "SELECT * FROM accounts a JOIN orders o ON o.account_id=a.id AND o.token=? AND o.cost\u003e? LIMIT ?",
-    "summary": "SELECT … FROM accounts AS a JOIN orders AS o ON o.account_id=a.id AND o.token=? AND o.cost\u003e? LIMIT ?",
+    "text": "SELECT * FROM accounts a JOIN orders o ON o.account_id=a.id AND o.token=? AND o.cost>? LIMIT ?",
+    "summary": "SELECT … FROM accounts AS a JOIN orders AS o ON o.account_id=a.id AND o.token=? AND o.cost>? LIMIT ?",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM accounts a JOIN orders o ON o.account_id=a.id AND o.token=$1 AND o.cost\u003e123 LIMIT $2",
+    "query": "SELECT * FROM accounts a JOIN orders o ON o.account_id=a.id AND o.token=$1 AND o.cost>123 LIMIT $2",
     "dialect": 4,
     "safe": true,
-    "text": "SELECT * FROM accounts a JOIN orders o ON o.account_id=a.id AND o.token=? AND o.cost\u003e? LIMIT ?",
-    "summary": "SELECT … FROM accounts AS a JOIN orders AS o ON o.account_id=a.id AND o.token=? AND o.cost\u003e? LIMIT ?",
+    "text": "SELECT * FROM accounts a JOIN orders o ON o.account_id=a.id AND o.token=? AND o.cost>? LIMIT ?",
+    "summary": "SELECT … FROM accounts AS a JOIN orders AS o ON o.account_id=a.id AND o.token=? AND o.cost>? LIMIT ?",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM bars WHERE symbol = ? AND n \u003e ?",
+    "query": "SELECT * FROM bars WHERE symbol = ? AND n > ?",
     "dialect": 0,
     "safe": true,
-    "text": "SELECT * FROM bars WHERE symbol = ? AND n \u003e ?",
+    "text": "SELECT * FROM bars WHERE symbol = ? AND n > ?",
     "summary": "SELECT … FROM bars WHERE …",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM bars WHERE symbol = ? AND n \u003e ?",
+    "query": "SELECT * FROM bars WHERE symbol = ? AND n > ?",
     "dialect": 1,
     "safe": true,
-    "text": "SELECT * FROM bars WHERE symbol = ? AND n \u003e ?",
+    "text": "SELECT * FROM bars WHERE symbol = ? AND n > ?",
     "summary": "SELECT … FROM bars WHERE …",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM bars WHERE symbol = ? AND n \u003e ?",
+    "query": "SELECT * FROM bars WHERE symbol = ? AND n > ?",
     "dialect": 2,
     "safe": true,
-    "text": "SELECT * FROM bars WHERE symbol = ? AND n \u003e ?",
+    "text": "SELECT * FROM bars WHERE symbol = ? AND n > ?",
     "summary": "SELECT … FROM bars WHERE …",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM bars WHERE symbol = ? AND n \u003e ?",
+    "query": "SELECT * FROM bars WHERE symbol = ? AND n > ?",
     "dialect": 3,
     "safe": true,
-    "text": "SELECT * FROM bars WHERE symbol = ? AND n \u003e ?",
+    "text": "SELECT * FROM bars WHERE symbol = ? AND n > ?",
     "summary": "SELECT … FROM bars WHERE …",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT * FROM bars WHERE symbol = ? AND n \u003e ?",
+    "query": "SELECT * FROM bars WHERE symbol = ? AND n > ?",
     "dialect": 4,
     "safe": true,
-    "text": "SELECT * FROM bars WHERE symbol = ? AND n \u003e ?",
+    "text": "SELECT * FROM bars WHERE symbol = ? AND n > ?",
     "summary": "SELECT … FROM bars WHERE …",
     "operation": "SELECT"
   },
@@ -3434,10 +3434,10 @@
   {
     "query": "SELECT /* outer /* inner secret */ hidden */ 7",
     "dialect": 4,
-    "safe": true,
-    "text": "SELECT ?",
-    "summary": "SELECT ?",
-    "operation": "SELECT"
+    "safe": false,
+    "text": "",
+    "summary": "SQL",
+    "operation": ""
   },
   {
     "query": "SELECT /* secret",
@@ -4083,7 +4083,7 @@
     "query": "SELECT ARRAY[ARRAY['secret', 'private']], values[123], ARRAY[cardinality($1::text[])]",
     "dialect": 0,
     "safe": true,
-    "text": "SELECT ARRAY[ARRAY['secret', 'private']], values[123], ARRAY[cardinality($1::text[])]",
+    "text": "SELECT ARRAY[ARRAY[?, ?]], values[?], ARRAY[cardinality(?::text[])]",
     "summary": "SELECT …",
     "operation": "SELECT"
   },
@@ -4320,7 +4320,7 @@
     "operation": "SELECT"
   },
   {
-    "query": "SELECT U\u0026'd\\0061ta'",
+    "query": "SELECT U&'d\\0061ta'",
     "dialect": 0,
     "safe": true,
     "text": "SELECT ?",
@@ -4328,7 +4328,7 @@
     "operation": "SELECT"
   },
   {
-    "query": "SELECT U\u0026'd\\0061ta'",
+    "query": "SELECT U&'d\\0061ta'",
     "dialect": 1,
     "safe": true,
     "text": "SELECT ?",
@@ -4336,7 +4336,7 @@
     "operation": "SELECT"
   },
   {
-    "query": "SELECT U\u0026'd\\0061ta'",
+    "query": "SELECT U&'d\\0061ta'",
     "dialect": 2,
     "safe": true,
     "text": "SELECT ?",
@@ -4344,7 +4344,7 @@
     "operation": "SELECT"
   },
   {
-    "query": "SELECT U\u0026'd\\0061ta'",
+    "query": "SELECT U&'d\\0061ta'",
     "dialect": 3,
     "safe": true,
     "text": "SELECT ?",
@@ -4352,7 +4352,7 @@
     "operation": "SELECT"
   },
   {
-    "query": "SELECT U\u0026'd\\0061ta'",
+    "query": "SELECT U&'d\\0061ta'",
     "dialect": 4,
     "safe": true,
     "text": "SELECT ?",
@@ -4362,6 +4362,14 @@
   {
     "query": "SELECT ['secret', 123, [456]], values[789]",
     "dialect": 0,
+    "safe": true,
+    "text": "SELECT [?, ?, [?]], values[?]",
+    "summary": "SELECT …",
+    "operation": "SELECT"
+  },
+  {
+    "query": "SELECT ['secret', 123, [456]], values[789]",
+    "dialect": 1,
     "safe": true,
     "text": "SELECT ['secret', 123, [456]], values[789]",
     "summary": "SELECT …",
@@ -4369,14 +4377,6 @@
   },
   {
     "query": "SELECT ['secret', 123, [456]], values[789]",
-    "dialect": 1,
-    "safe": true,
-    "text": "SELECT ['secret', 123, [456]], values[789]",
-    "summary": "SELECT …",
-    "operation": "SELECT"
-  },
-  {
-    "query": "SELECT ['secret', 123, [456]], values[789]",
     "dialect": 2,
     "safe": true,
     "text": "SELECT [?, ?, [?]], values[?]",
@@ -4444,7 +4444,7 @@
     "dialect": 0,
     "safe": true,
     "text": "SELECT [private column] FROM [a table] WHERE [id]=?",
-    "summary": "SELECT … FROM [a table] WHERE …",
+    "summary": "SELECT … FROM … WHERE …",
     "operation": "SELECT"
   },
   {
@@ -4484,7 +4484,7 @@
     "dialect": 0,
     "safe": true,
     "text": "SELECT [private column] FROM [a table] WHERE [id]=?",
-    "summary": "SELECT … FROM [a table] WHERE …",
+    "summary": "SELECT … FROM … WHERE …",
     "operation": "SELECT"
   },
   {
@@ -4840,42 +4840,42 @@
     "operation": "SELECT"
   },
   {
-    "query": "SELECT row_number() OVER (PARTITION BY symbol ORDER BY ts), sum(price) FILTER (WHERE price\u003e0) FROM bars",
+    "query": "SELECT row_number() OVER (PARTITION BY symbol ORDER BY ts), sum(price) FILTER (WHERE price>0) FROM bars",
     "dialect": 0,
     "safe": true,
-    "text": "SELECT row_number() OVER (PARTITION BY symbol ORDER BY ts), sum(price) FILTER (WHERE price\u003e?) FROM bars",
+    "text": "SELECT row_number() OVER (PARTITION BY symbol ORDER BY ts), sum(price) FILTER (WHERE price>?) FROM bars",
     "summary": "SELECT … OVER (…) FILTER (…) FROM bars",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT row_number() OVER (PARTITION BY symbol ORDER BY ts), sum(price) FILTER (WHERE price\u003e0) FROM bars",
+    "query": "SELECT row_number() OVER (PARTITION BY symbol ORDER BY ts), sum(price) FILTER (WHERE price>0) FROM bars",
     "dialect": 1,
     "safe": true,
-    "text": "SELECT row_number() OVER (PARTITION BY symbol ORDER BY ts), sum(price) FILTER (WHERE price\u003e?) FROM bars",
+    "text": "SELECT row_number() OVER (PARTITION BY symbol ORDER BY ts), sum(price) FILTER (WHERE price>?) FROM bars",
     "summary": "SELECT … OVER (…) FILTER (…) FROM bars",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT row_number() OVER (PARTITION BY symbol ORDER BY ts), sum(price) FILTER (WHERE price\u003e0) FROM bars",
+    "query": "SELECT row_number() OVER (PARTITION BY symbol ORDER BY ts), sum(price) FILTER (WHERE price>0) FROM bars",
     "dialect": 2,
     "safe": true,
-    "text": "SELECT row_number() OVER (PARTITION BY symbol ORDER BY ts), sum(price) FILTER (WHERE price\u003e?) FROM bars",
+    "text": "SELECT row_number() OVER (PARTITION BY symbol ORDER BY ts), sum(price) FILTER (WHERE price>?) FROM bars",
     "summary": "SELECT … OVER (…) FILTER (…) FROM bars",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT row_number() OVER (PARTITION BY symbol ORDER BY ts), sum(price) FILTER (WHERE price\u003e0) FROM bars",
+    "query": "SELECT row_number() OVER (PARTITION BY symbol ORDER BY ts), sum(price) FILTER (WHERE price>0) FROM bars",
     "dialect": 3,
     "safe": true,
-    "text": "SELECT row_number() OVER (PARTITION BY symbol ORDER BY ts), sum(price) FILTER (WHERE price\u003e?) FROM bars",
+    "text": "SELECT row_number() OVER (PARTITION BY symbol ORDER BY ts), sum(price) FILTER (WHERE price>?) FROM bars",
     "summary": "SELECT … OVER (…) FILTER (…) FROM bars",
     "operation": "SELECT"
   },
   {
-    "query": "SELECT row_number() OVER (PARTITION BY symbol ORDER BY ts), sum(price) FILTER (WHERE price\u003e0) FROM bars",
+    "query": "SELECT row_number() OVER (PARTITION BY symbol ORDER BY ts), sum(price) FILTER (WHERE price>0) FROM bars",
     "dialect": 4,
     "safe": true,
-    "text": "SELECT row_number() OVER (PARTITION BY symbol ORDER BY ts), sum(price) FILTER (WHERE price\u003e?) FROM bars",
+    "text": "SELECT row_number() OVER (PARTITION BY symbol ORDER BY ts), sum(price) FILTER (WHERE price>?) FROM bars",
     "summary": "SELECT … OVER (…) FILTER (…) FROM bars",
     "operation": "SELECT"
   },
@@ -5320,82 +5320,82 @@
     "operation": "SELECT"
   },
   {
-    "query": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE id\u003e$1), picked AS (SELECT * FROM candidates) DELETE FROM signals USING picked WHERE signals.id=picked.id",
+    "query": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE id>$1), picked AS (SELECT * FROM candidates) DELETE FROM signals USING picked WHERE signals.id=picked.id",
     "dialect": 0,
     "safe": true,
-    "text": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE id\u003e?), picked AS (SELECT * FROM candidates) DELETE FROM signals USING picked WHERE signals.id=picked.id",
+    "text": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE id>?), picked AS (SELECT * FROM candidates) DELETE FROM signals USING picked WHERE signals.id=picked.id",
     "summary": "WITH candidates AS MATERIALIZED (SELECT … FROM signals WHERE …), picked AS (SELECT … FROM candidates) DELETE FROM signals USING picked WHERE …",
     "operation": "DELETE"
   },
   {
-    "query": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE id\u003e$1), picked AS (SELECT * FROM candidates) DELETE FROM signals USING picked WHERE signals.id=picked.id",
+    "query": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE id>$1), picked AS (SELECT * FROM candidates) DELETE FROM signals USING picked WHERE signals.id=picked.id",
     "dialect": 1,
     "safe": true,
-    "text": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE id\u003e?), picked AS (SELECT * FROM candidates) DELETE FROM signals USING picked WHERE signals.id=picked.id",
+    "text": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE id>?), picked AS (SELECT * FROM candidates) DELETE FROM signals USING picked WHERE signals.id=picked.id",
     "summary": "WITH candidates AS MATERIALIZED (SELECT … FROM signals WHERE …), picked AS (SELECT … FROM candidates) DELETE FROM signals USING picked WHERE …",
     "operation": "DELETE"
   },
   {
-    "query": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE id\u003e$1), picked AS (SELECT * FROM candidates) DELETE FROM signals USING picked WHERE signals.id=picked.id",
+    "query": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE id>$1), picked AS (SELECT * FROM candidates) DELETE FROM signals USING picked WHERE signals.id=picked.id",
     "dialect": 2,
     "safe": true,
-    "text": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE id\u003e?), picked AS (SELECT * FROM candidates) DELETE FROM signals USING picked WHERE signals.id=picked.id",
+    "text": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE id>?), picked AS (SELECT * FROM candidates) DELETE FROM signals USING picked WHERE signals.id=picked.id",
     "summary": "WITH candidates AS MATERIALIZED (SELECT … FROM signals WHERE …), picked AS (SELECT … FROM candidates) DELETE FROM signals USING picked WHERE …",
     "operation": "DELETE"
   },
   {
-    "query": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE id\u003e$1), picked AS (SELECT * FROM candidates) DELETE FROM signals USING picked WHERE signals.id=picked.id",
+    "query": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE id>$1), picked AS (SELECT * FROM candidates) DELETE FROM signals USING picked WHERE signals.id=picked.id",
     "dialect": 3,
     "safe": true,
-    "text": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE id\u003e?), picked AS (SELECT * FROM candidates) DELETE FROM signals USING picked WHERE signals.id=picked.id",
+    "text": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE id>?), picked AS (SELECT * FROM candidates) DELETE FROM signals USING picked WHERE signals.id=picked.id",
     "summary": "WITH candidates AS MATERIALIZED (SELECT … FROM signals WHERE …), picked AS (SELECT … FROM candidates) DELETE FROM signals USING picked WHERE …",
     "operation": "DELETE"
   },
   {
-    "query": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE id\u003e$1), picked AS (SELECT * FROM candidates) DELETE FROM signals USING picked WHERE signals.id=picked.id",
+    "query": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE id>$1), picked AS (SELECT * FROM candidates) DELETE FROM signals USING picked WHERE signals.id=picked.id",
     "dialect": 4,
     "safe": true,
-    "text": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE id\u003e?), picked AS (SELECT * FROM candidates) DELETE FROM signals USING picked WHERE signals.id=picked.id",
+    "text": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE id>?), picked AS (SELECT * FROM candidates) DELETE FROM signals USING picked WHERE signals.id=picked.id",
     "summary": "WITH candidates AS MATERIALIZED (SELECT … FROM signals WHERE …), picked AS (SELECT … FROM candidates) DELETE FROM signals USING picked WHERE …",
     "operation": "DELETE"
   },
   {
-    "query": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE ts\u003e$1), removed AS (DELETE FROM signal_outcomes USING candidates WHERE signal_id=candidates.id RETURNING signal_id) SELECT s.id FROM signals s JOIN candidates c ON c.id=s.id WHERE NOT EXISTS (SELECT 1 FROM tradebot_intents i WHERE i.signal_id=s.id)",
+    "query": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE ts>$1), removed AS (DELETE FROM signal_outcomes USING candidates WHERE signal_id=candidates.id RETURNING signal_id) SELECT s.id FROM signals s JOIN candidates c ON c.id=s.id WHERE NOT EXISTS (SELECT 1 FROM tradebot_intents i WHERE i.signal_id=s.id)",
     "dialect": 0,
     "safe": true,
-    "text": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE ts\u003e?), removed AS (DELETE FROM signal_outcomes USING candidates WHERE signal_id=candidates.id RETURNING signal_id) SELECT s.id FROM signals s JOIN candidates c ON c.id=s.id WHERE NOT EXISTS (SELECT ? FROM tradebot_intents i WHERE i.signal_id=s.id)",
+    "text": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE ts>?), removed AS (DELETE FROM signal_outcomes USING candidates WHERE signal_id=candidates.id RETURNING signal_id) SELECT s.id FROM signals s JOIN candidates c ON c.id=s.id WHERE NOT EXISTS (SELECT ? FROM tradebot_intents i WHERE i.signal_id=s.id)",
     "summary": "WITH candidates AS MATERIALIZED (SELECT … FROM signals WHERE …), removed AS (DELETE FROM signal_outcomes USING candidates WHERE … RETURNING …) SELECT … FROM signals AS s JOIN candidates AS c ON c.id=s.id WHERE … NOT EXISTS (SELECT … FROM tradebot_intents AS i WHERE …)",
     "operation": "SELECT"
   },
   {
-    "query": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE ts\u003e$1), removed AS (DELETE FROM signal_outcomes USING candidates WHERE signal_id=candidates.id RETURNING signal_id) SELECT s.id FROM signals s JOIN candidates c ON c.id=s.id WHERE NOT EXISTS (SELECT 1 FROM tradebot_intents i WHERE i.signal_id=s.id)",
+    "query": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE ts>$1), removed AS (DELETE FROM signal_outcomes USING candidates WHERE signal_id=candidates.id RETURNING signal_id) SELECT s.id FROM signals s JOIN candidates c ON c.id=s.id WHERE NOT EXISTS (SELECT 1 FROM tradebot_intents i WHERE i.signal_id=s.id)",
     "dialect": 1,
     "safe": true,
-    "text": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE ts\u003e?), removed AS (DELETE FROM signal_outcomes USING candidates WHERE signal_id=candidates.id RETURNING signal_id) SELECT s.id FROM signals s JOIN candidates c ON c.id=s.id WHERE NOT EXISTS (SELECT ? FROM tradebot_intents i WHERE i.signal_id=s.id)",
+    "text": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE ts>?), removed AS (DELETE FROM signal_outcomes USING candidates WHERE signal_id=candidates.id RETURNING signal_id) SELECT s.id FROM signals s JOIN candidates c ON c.id=s.id WHERE NOT EXISTS (SELECT ? FROM tradebot_intents i WHERE i.signal_id=s.id)",
     "summary": "WITH candidates AS MATERIALIZED (SELECT … FROM signals WHERE …), removed AS (DELETE FROM signal_outcomes USING candidates WHERE … RETURNING …) SELECT … FROM signals AS s JOIN candidates AS c ON c.id=s.id WHERE … NOT EXISTS (SELECT … FROM tradebot_intents AS i WHERE …)",
     "operation": "SELECT"
   },
   {
-    "query": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE ts\u003e$1), removed AS (DELETE FROM signal_outcomes USING candidates WHERE signal_id=candidates.id RETURNING signal_id) SELECT s.id FROM signals s JOIN candidates c ON c.id=s.id WHERE NOT EXISTS (SELECT 1 FROM tradebot_intents i WHERE i.signal_id=s.id)",
+    "query": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE ts>$1), removed AS (DELETE FROM signal_outcomes USING candidates WHERE signal_id=candidates.id RETURNING signal_id) SELECT s.id FROM signals s JOIN candidates c ON c.id=s.id WHERE NOT EXISTS (SELECT 1 FROM tradebot_intents i WHERE i.signal_id=s.id)",
     "dialect": 2,
     "safe": true,
-    "text": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE ts\u003e?), removed AS (DELETE FROM signal_outcomes USING candidates WHERE signal_id=candidates.id RETURNING signal_id) SELECT s.id FROM signals s JOIN candidates c ON c.id=s.id WHERE NOT EXISTS (SELECT ? FROM tradebot_intents i WHERE i.signal_id=s.id)",
+    "text": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE ts>?), removed AS (DELETE FROM signal_outcomes USING candidates WHERE signal_id=candidates.id RETURNING signal_id) SELECT s.id FROM signals s JOIN candidates c ON c.id=s.id WHERE NOT EXISTS (SELECT ? FROM tradebot_intents i WHERE i.signal_id=s.id)",
     "summary": "WITH candidates AS MATERIALIZED (SELECT … FROM signals WHERE …), removed AS (DELETE FROM signal_outcomes USING candidates WHERE … RETURNING …) SELECT … FROM signals AS s JOIN candidates AS c ON c.id=s.id WHERE … NOT EXISTS (SELECT … FROM tradebot_intents AS i WHERE …)",
     "operation": "SELECT"
   },
   {
-    "query": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE ts\u003e$1), removed AS (DELETE FROM signal_outcomes USING candidates WHERE signal_id=candidates.id RETURNING signal_id) SELECT s.id FROM signals s JOIN candidates c ON c.id=s.id WHERE NOT EXISTS (SELECT 1 FROM tradebot_intents i WHERE i.signal_id=s.id)",
+    "query": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE ts>$1), removed AS (DELETE FROM signal_outcomes USING candidates WHERE signal_id=candidates.id RETURNING signal_id) SELECT s.id FROM signals s JOIN candidates c ON c.id=s.id WHERE NOT EXISTS (SELECT 1 FROM tradebot_intents i WHERE i.signal_id=s.id)",
     "dialect": 3,
     "safe": true,
-    "text": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE ts\u003e?), removed AS (DELETE FROM signal_outcomes USING candidates WHERE signal_id=candidates.id RETURNING signal_id) SELECT s.id FROM signals s JOIN candidates c ON c.id=s.id WHERE NOT EXISTS (SELECT ? FROM tradebot_intents i WHERE i.signal_id=s.id)",
+    "text": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE ts>?), removed AS (DELETE FROM signal_outcomes USING candidates WHERE signal_id=candidates.id RETURNING signal_id) SELECT s.id FROM signals s JOIN candidates c ON c.id=s.id WHERE NOT EXISTS (SELECT ? FROM tradebot_intents i WHERE i.signal_id=s.id)",
     "summary": "WITH candidates AS MATERIALIZED (SELECT … FROM signals WHERE …), removed AS (DELETE FROM signal_outcomes USING candidates WHERE … RETURNING …) SELECT … FROM signals AS s JOIN candidates AS c ON c.id=s.id WHERE … NOT EXISTS (SELECT … FROM tradebot_intents AS i WHERE …)",
     "operation": "SELECT"
   },
   {
-    "query": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE ts\u003e$1), removed AS (DELETE FROM signal_outcomes USING candidates WHERE signal_id=candidates.id RETURNING signal_id) SELECT s.id FROM signals s JOIN candidates c ON c.id=s.id WHERE NOT EXISTS (SELECT 1 FROM tradebot_intents i WHERE i.signal_id=s.id)",
+    "query": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE ts>$1), removed AS (DELETE FROM signal_outcomes USING candidates WHERE signal_id=candidates.id RETURNING signal_id) SELECT s.id FROM signals s JOIN candidates c ON c.id=s.id WHERE NOT EXISTS (SELECT 1 FROM tradebot_intents i WHERE i.signal_id=s.id)",
     "dialect": 4,
     "safe": true,
-    "text": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE ts\u003e?), removed AS (DELETE FROM signal_outcomes USING candidates WHERE signal_id=candidates.id RETURNING signal_id) SELECT s.id FROM signals s JOIN candidates c ON c.id=s.id WHERE NOT EXISTS (SELECT ? FROM tradebot_intents i WHERE i.signal_id=s.id)",
+    "text": "WITH candidates AS MATERIALIZED (SELECT id FROM signals WHERE ts>?), removed AS (DELETE FROM signal_outcomes USING candidates WHERE signal_id=candidates.id RETURNING signal_id) SELECT s.id FROM signals s JOIN candidates c ON c.id=s.id WHERE NOT EXISTS (SELECT ? FROM tradebot_intents i WHERE i.signal_id=s.id)",
     "summary": "WITH candidates AS MATERIALIZED (SELECT … FROM signals WHERE …), removed AS (DELETE FROM signal_outcomes USING candidates WHERE … RETURNING …) SELECT … FROM signals AS s JOIN candidates AS c ON c.id=s.id WHERE … NOT EXISTS (SELECT … FROM tradebot_intents AS i WHERE …)",
     "operation": "SELECT"
   },

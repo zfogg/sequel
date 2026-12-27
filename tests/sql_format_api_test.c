@@ -57,30 +57,16 @@ int main(void) {
   free(expanded);
 
   /* Nested parenthesized WHERE condition + concat chain wrapping. */
-  const char *search_sql =
-      "SELECT 1 FROM ranked WHERE (:search::text = '' AND rank IS NOT NULL) "
-      "OR (:search::text <> '' AND ((position('#' IN :search::text) = 0 "
-      "AND strpos(lower(display_name), lower(:search::text)) > 0) "
-      "OR lower(display_name || '#' || lpad(public_tag::text, greatest(6, length(public_tag::text)), '0')) = lower(:search::text)))";
-  const char *search_expected =
-      "SELECT 1\n"
-      "FROM ranked\n"
-      "WHERE\n"
-      SQL_INDENT "(:search::text = '' AND rank IS NOT NULL)\n"
-      SQL_INDENT "OR (\n"
-      SQL_INDENT2 ":search::text <> ''\n"
-      SQL_INDENT2 "AND (\n"
-      SQL_INDENT3 "(\n"
-      SQL_INDENT4 "position('#' IN :search::text) = 0\n"
-      SQL_INDENT4 "AND strpos(lower(display_name), lower(:search::text)) > 0\n"
-      SQL_INDENT3 ")\n"
-      SQL_INDENT3 "OR lower(\n"
-      SQL_INDENT4 "display_name\n"
-      SQL_INDENT4 "|| '#'\n"
-      SQL_INDENT4 "|| lpad(public_tag::text, greatest(6, length(public_tag::text)), '0')\n"
-      SQL_INDENT3 ") = lower(:search::text)\n"
-      SQL_INDENT2 ")\n"
-      SQL_INDENT ")";
+  const char *search_sql = "SELECT 1 FROM ranked WHERE (:search::text = '' AND rank IS NOT NULL) "
+                           "OR (:search::text <> '' AND ((position('#' IN :search::text) = 0 "
+                           "AND strpos(lower(display_name), lower(:search::text)) > 0) "
+                           "OR lower(display_name || '#' || lpad(public_tag::text, greatest(6, length(public_tag::text)), '0')) = lower(:search::text)))";
+  const char *search_expected = "SELECT 1\n"
+                                "FROM ranked\n"
+                                "WHERE\n" SQL_INDENT "(:search::text = '' AND rank IS NOT NULL)\n" SQL_INDENT "OR (\n" SQL_INDENT2 ":search::text <> ''\n" SQL_INDENT2 "AND (\n" SQL_INDENT3
+                                "(\n" SQL_INDENT4 "position('#' IN :search::text) = 0\n" SQL_INDENT4 "AND strpos(lower(display_name), lower(:search::text)) > 0\n" SQL_INDENT3 ")\n" SQL_INDENT3
+                                "OR lower(\n" SQL_INDENT4 "display_name\n" SQL_INDENT4 "|| '#'\n" SQL_INDENT4 "|| lpad(public_tag::text, greatest(6, length(public_tag::text)), '0')\n" SQL_INDENT3
+                                ") = lower(:search::text)\n" SQL_INDENT2 ")\n" SQL_INDENT ")";
   char wrapped[1024];
   CHECK(sequel_format(search_sql, SEQUEL_POSTGRESQL, wrapped, sizeof(wrapped), &length) == SEQUEL_OK);
   CHECK(length == strlen(search_expected) && strcmp(wrapped, search_expected) == 0);
@@ -91,31 +77,25 @@ int main(void) {
 
   /* Short parenthesized conditions stay compact. */
   const char *short_sql = "SELECT 1 FROM t WHERE (a = 1 AND b = 2) OR (c = 3 AND d = 4)";
-  const char *short_expected =
-      "SELECT 1\n"
-      "FROM t\n"
-      "WHERE\n"
-      SQL_INDENT "(a = 1 AND b = 2)\n"
-      SQL_INDENT "OR (c = 3 AND d = 4)";
+  const char *short_expected = "SELECT 1\n"
+                               "FROM t\n"
+                               "WHERE\n" SQL_INDENT "(a = 1 AND b = 2)\n" SQL_INDENT "OR (c = 3 AND d = 4)";
   CHECK(sequel_format(short_sql, SEQUEL_POSTGRESQL, wrapped, sizeof(wrapped), &length) == SEQUEL_OK);
   CHECK(strcmp(wrapped, short_expected) == 0);
 
   /* Long single-expression SELECT overflows to the next indented line. */
-  const char *long_select_sql =
-      "SELECT coalesce(very_long_column_name_one, very_long_column_name_two, very_long_column_name_three) AS result_value FROM t";
+  const char *long_select_sql = "SELECT coalesce(very_long_column_name_one, very_long_column_name_two, very_long_column_name_three) AS result_value FROM t";
   CHECK(sequel_format(long_select_sql, SEQUEL_POSTGRESQL, wrapped, sizeof(wrapped), &length) == SEQUEL_OK);
   CHECK(strncmp(wrapped, "SELECT\n" SQL_INDENT, strlen("SELECT\n" SQL_INDENT)) == 0);
 
   /* Indentation width counts toward the 80-column limit:
    * 80-char SELECT stays inline at indent 0 (col 80), wraps at indent 2 (col 84). */
-  const char *edge_select_sql =
-      "SELECT coalesce(alpha_beta_gamma_delta_eps_zeta_eta_theta_iota_kappa_ab, 1) AS x";
+  const char *edge_select_sql = "SELECT coalesce(alpha_beta_gamma_delta_eps_zeta_eta_theta_iota_kappa_ab, 1) AS x";
   CHECK(strlen(edge_select_sql) == 80);
   CHECK(sequel_format(edge_select_sql, SEQUEL_POSTGRESQL, wrapped, sizeof(wrapped), &length) == SEQUEL_OK);
   CHECK(strncmp(wrapped, "SELECT coalesce(", 16) == 0);
-  const char *nested_edge_sql =
-      "SELECT 1 FROM t WHERE EXISTS (SELECT 1 FROM u WHERE EXISTS ("
-      "SELECT coalesce(alpha_beta_gamma_delta_eps_zeta_eta_theta_iota_kappa_ab, 1) AS x))";
+  const char *nested_edge_sql = "SELECT 1 FROM t WHERE EXISTS (SELECT 1 FROM u WHERE EXISTS ("
+                                "SELECT coalesce(alpha_beta_gamma_delta_eps_zeta_eta_theta_iota_kappa_ab, 1) AS x))";
   CHECK(sequel_format(nested_edge_sql, SEQUEL_POSTGRESQL, wrapped, sizeof(wrapped), &length) == SEQUEL_OK);
   CHECK(strstr(wrapped, "SELECT\n" SQL_INDENT3 "coalesce(") != NULL);
 

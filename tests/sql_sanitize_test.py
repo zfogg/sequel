@@ -54,12 +54,56 @@ syntax = [
     (0, b"SELECT 0xCAFE, 0b101, .5, 1_000.25e-2, TRUE, false, null", "SELECT ?, ?, ?, ?, ?, ?, ?"),
     (2, b"SELECT /* outer /* inner secret */ hidden */ id -- secret\nFROM t", "SELECT id FROM t"),
     (2, b"SELECT ARRAY['secret', 123], tags[456], $1::text[]", "SELECT ARRAY[?, ?], tags[?], ?::text[]"),
+    (0, b"SELECT ARRAY['secret', 'private'], tags[123]", "SELECT ARRAY[?, ?], tags[?]"),
+    (2, b"SELECT 'a\\\\', 'C:\\path\\file', E'a\\'secret\\'b', E'a\\\\'", "SELECT ?, ?, ?, ?"),
+    (4, b"SELECT 'a\\'secret\\'b', 'a\\\\'", "SELECT ?, ?"),
+    (
+        5,
+        b"SELECT 'a\\'secret\\'b', `escaped\\`id`, \"escaped\\\"id\" FROM t",
+        'SELECT ?, `escaped\\`id`, "escaped\\"id" FROM t',
+    ),
+    (2, b"SELECT 1+/* secret */2, 1*/* secret */2, 1&-- secret\n2", "SELECT ?+ ?, ?* ?, ?& ?"),
 ]
 for dialect, query, expected in syntax:
     for keep in (False, True):
         status, _, text = run([{"dialect": dialect, "query": query, "keep": keep}])[0]
         want = expected if not keep else expected.replace("IN (?)", "IN (?, ?, ?)")
         assert status == 0 and text == want, (query, keep, text, want)
+        assert "secret" not in text.lower() and "hidden" not in text.lower(), (query, text)
+
+# Ambiguous backslash escapes in standard-SQL dialects and nested comments in MySQL must fail closed.
+for dialect in (0, 1, 2, 3):
+    for ambiguous in (
+        b"SELECT 'a\\'secret\\'b'",
+        b"SELECT 'a\\'",
+        b"SELECT 'a\\\\\\'",
+        b"SELECT 'a\\', 'secret' /* ' */",
+        b"SELECT U&'a\\'secret\\'b'",
+    ):
+        status, truncated, text = run([{"dialect": dialect, "query": ambiguous}])[0]
+        assert status != 0 and not truncated and not text, (dialect, ambiguous, status, text)
+
+for mysql_bad in (
+    b"SELECT /* outer /* inner secret */ hidden */ 7",
+    b"SELECT /* 1 /* */ 'a */ secret \\' ' FROM t",
+    b"SELECT 'secret\\'",
+    b'SELECT "secret\\"',
+):
+    status, truncated, text = run([{"dialect": 4, "query": mysql_bad}])[0]
+    assert status != 0 and not truncated and not text, (mysql_bad, status, text)
+
+for bad_all in (
+    b"SELECT 'secret''",
+    b"SELECT E'secret''",
+    b"SELECT E'secret\\'",
+    b"SELECT E'secret\\\\\\'",
+    b'SELECT "secret""',
+    b"SELECT /* a */ hidden */ 7",
+    b"SELECT 1+*/2",
+):
+    for dialect in range(6):
+        status, truncated, text = run([{"dialect": dialect, "query": bad_all}])[0]
+        assert status != 0 and not truncated and not text, (dialect, bad_all, status, text)
 
 multi = [
     (

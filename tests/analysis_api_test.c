@@ -94,9 +94,10 @@ static int typed_arguments(void) {
 
 static int maps_and_metadata(void) {
   {
-    const char *ambiguous[] = {"SELECT $$sensitive$$", "SELECT 'a\\'sensitive\\'b'"};
-    sequel_dialect_t dialects[] = {SEQUEL_MYSQL, SEQUEL_POSTGRESQL};
-    for (size_t i = 0; i < 2; i++) {
+    const char *ambiguous[] = {"SELECT $$sensitive$$", "SELECT 'a\\'sensitive\\'b'", "SELECT 'a\\', 'sensitive' /* ' */", "SELECT /* outer /* inner sensitive */ hidden */ 7",
+                               "SELECT /* 1 /* */ 'a */ sensitive \\' ' FROM t"};
+    sequel_dialect_t dialects[] = {SEQUEL_MYSQL, SEQUEL_POSTGRESQL, SEQUEL_POSTGRESQL, SEQUEL_MYSQL, SEQUEL_MYSQL};
+    for (size_t i = 0; i < sizeof(ambiguous) / sizeof(ambiguous[0]); i++) {
       sequel_analysis_options_t policy = {0};
       policy.dialect = dialects[i];
       sequel_analysis_t rejected;
@@ -104,6 +105,25 @@ static int maps_and_metadata(void) {
       CHECK(clean_failure(&rejected) == 0);
       CHECK(rejected.diagnostics[0].code == SEQUEL_DIAG_AMBIGUOUS_LITERAL);
       sequel_analysis_free(&rejected);
+    }
+    {
+      sequel_analysis_options_t pg = {0};
+      pg.dialect = SEQUEL_POSTGRESQL;
+      sequel_analysis_t ok;
+      CHECK(sequel_analyze("SELECT 'a\\\\', 'C:\\path\\file'", &pg, &ok) == SEQUEL_OK);
+      CHECK(!strcmp(ok.text, "SELECT ?, ?"));
+      sequel_analysis_free(&ok);
+      CHECK(sequel_analyze("SELECT 1+/* sensitive */2, 1*/* sensitive */2, 1&-- sensitive\n2", &pg, &ok) == SEQUEL_OK);
+      CHECK(!strstr(ok.text, "sensitive") && !strstr(ok.summary, "sensitive"));
+      sequel_analysis_free(&ok);
+      sequel_analysis_t stray;
+      CHECK(sequel_analyze("SELECT /* a */ hidden */ 7", &pg, &stray) == SEQUEL_ERR_INVALID_ARGUMENT);
+      CHECK(clean_failure(&stray) == 0 && stray.diagnostics[0].code == SEQUEL_DIAG_UNMATCHED_CLOSE);
+      sequel_analysis_free(&stray);
+      sequel_analysis_t doubled;
+      CHECK(sequel_analyze("SELECT 'sensitive''", &pg, &doubled) == SEQUEL_ERR_INVALID_ARGUMENT);
+      CHECK(clean_failure(&doubled) == 0 && doubled.diagnostics[0].code == SEQUEL_DIAG_UNTERMINATED_STRING);
+      sequel_analysis_free(&doubled);
     }
     sequel_analysis_options_t duck = {0};
     duck.dialect = SEQUEL_DUCKDB;

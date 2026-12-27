@@ -44,13 +44,20 @@ sequel_status_t sequel_collect_syntax_diagnostics(const sequel_syntax_document_t
     case SEQUEL_PARSE_ISSUE_UNEXPECTED_TOKEN:
       code = SEQUEL_DIAG_UNSUPPORTED_LAYOUT;
       {
-        sequel_source_view_t source = sequel_lexed_source(sequel_syntax_lexed(syntax));
+        const sequel_lexed_document_t *lexed = sequel_syntax_lexed(syntax);
+        sequel_source_view_t source = sequel_lexed_source(lexed);
         if (issues[i].range.start < source.length) {
           const char token = source.data[issues[i].range.start];
           if (token == '{')
             code = SEQUEL_DIAG_INVALID_PARAMETER;
           else if (token == ')' || token == ']' || token == '}')
             code = SEQUEL_DIAG_UNMATCHED_CLOSE;
+          else if (token == '*' && issues[i].range.start + 1 < source.length && source.data[issues[i].range.start + 1] == '/')
+            code = SEQUEL_DIAG_UNMATCHED_CLOSE;
+          else if (token == '/' && issues[i].range.start + 1 < source.length && source.data[issues[i].range.start + 1] == '*')
+            code = sequel_lexed_dialect(lexed) == SEQUEL_MYSQL ? SEQUEL_DIAG_AMBIGUOUS_LITERAL : SEQUEL_DIAG_NESTING_LIMIT;
+          else if (token == '\'' || token == 'U' || token == 'u' || token == 'B' || token == 'b' || token == 'X' || token == 'x' || token == 'N' || token == 'n')
+            code = SEQUEL_DIAG_AMBIGUOUS_LITERAL;
         }
       }
       break;
