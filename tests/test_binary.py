@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from conftest import FORMAT_DEPTH_MAX, SQL_INDENT_BYTES
+
 BINARY = str(Path(sys.argv.pop(1)).resolve())
 
 
@@ -183,6 +185,119 @@ class BinaryTests(unittest.TestCase):
             result = run(*args)
             self.assertEqual(result.returncode, 0)
             self.assertIn(b"Usage:", result.stdout)
+
+    def test_nested_where_condition_wrapping(self):
+        sql = (
+            b"SELECT 1 FROM ranked "
+            b"WHERE (:search::text = '' AND rank IS NOT NULL) "
+            b"OR (:search::text <> '' AND ((position('#' IN :search::text) = 0 "
+            b"AND strpos(lower(display_name), lower(:search::text)) > 0) "
+            b"OR lower(display_name || '#' || lpad(public_tag::text, greatest(6, length(public_tag::text)), '0')) = lower(:search::text)))"
+        )
+        expected = (
+            b"SELECT 1\n"
+            b"FROM ranked\n"
+            b"WHERE\n"
+            + SQL_INDENT_BYTES * 1 + b"(:search::text = '' AND rank IS NOT NULL)\n"
+            + SQL_INDENT_BYTES * 1 + b"OR (\n"
+            + SQL_INDENT_BYTES * 2 + b":search::text <> ''\n"
+            + SQL_INDENT_BYTES * 2 + b"AND (\n"
+            + SQL_INDENT_BYTES * 3 + b"(\n"
+            + SQL_INDENT_BYTES * 4 + b"position('#' IN :search::text) = 0\n"
+            + SQL_INDENT_BYTES * 4 + b"AND strpos(lower(display_name), lower(:search::text)) > 0\n"
+            + SQL_INDENT_BYTES * 3 + b")\n"
+            + SQL_INDENT_BYTES * 3 + b"OR lower(\n"
+            + SQL_INDENT_BYTES * 4 + b"display_name\n"
+            + SQL_INDENT_BYTES * 4 + b"|| '#'\n"
+            + SQL_INDENT_BYTES * 4 + b"|| lpad(public_tag::text, greatest(6, length(public_tag::text)), '0')\n"
+            + SQL_INDENT_BYTES * 3 + b") = lower(:search::text)\n"
+            + SQL_INDENT_BYTES * 2 + b")\n"
+            + SQL_INDENT_BYTES * 1 + b")"
+        )
+        first = run("format", "--dialect", "postgresql", sql=sql)
+        self.assertEqual(first.returncode, 0)
+        self.assertEqual(first.stdout, expected)
+        second = run("format", "--dialect", "postgresql", sql=first.stdout)
+        self.assertEqual(second.returncode, 0)
+        self.assertEqual(second.stdout, expected)
+
+    def test_short_parenthesized_conditions_and_between_stay_compact(self):
+        short = b"SELECT 1 FROM t WHERE (a = 1 AND b = 2) OR (c = 3 AND d = 4)"
+        out = run("format", "--dialect", "postgresql", sql=short)
+        self.assertEqual(out.returncode, 0)
+        self.assertEqual(
+            out.stdout,
+            b"SELECT 1\nFROM t\nWHERE\n"
+            + SQL_INDENT_BYTES * 1 + b"(a = 1 AND b = 2)\n"
+            + SQL_INDENT_BYTES * 1 + b"OR (c = 3 AND d = 4)",
+        )
+        between = (
+            b"SELECT 1 FROM t WHERE (created_at BETWEEN '2026-01-01'::timestamptz "
+            b"AND '2026-12-31'::timestamptz AND active = true)"
+        )
+        out_between = run("format", "--dialect", "postgresql", sql=between)
+        self.assertEqual(out_between.returncode, 0)
+        self.assertIn(b"BETWEEN '2026-01-01'::timestamptz AND '2026-12-31'::timestamptz", out_between.stdout)
+
+    def test_group_wrapper_skips_nested_select_and_comma_lists(self):
+        with_select = (
+            b"SELECT 1 FROM t WHERE (a = 1 AND EXISTS (SELECT 1 FROM other o "
+            b"WHERE o.id = t.id AND o.active = true AND o.kind = 'ranked'))"
+        )
+        out = run("format", "--dialect", "postgresql", sql=with_select)
+        self.assertEqual(out.returncode, 0)
+        expected_select = (
+            b"SELECT 1\n"
+            b"FROM t\n"
+            b"WHERE\n"
+            + SQL_INDENT_BYTES * 1 + b"(\n"
+            + SQL_INDENT_BYTES * 2 + b"a = 1\n"
+            + SQL_INDENT_BYTES * 2 + b"AND EXISTS (\n"
+            + SQL_INDENT_BYTES * 2 + b"SELECT 1\n"
+            + SQL_INDENT_BYTES * 2 + b"FROM other o\n"
+            + SQL_INDENT_BYTES * 2 + b"WHERE\n"
+            + SQL_INDENT_BYTES * 3 + b"o.id = t.id AND o.active = true AND o.kind = 'ranked'\n"
+            + SQL_INDENT_BYTES * 1 + b")\n"
+            b")"
+        )
+        self.assertEqual(out.stdout, expected_select)
+        with_commas = (
+            b"SELECT 1 FROM t WHERE lower(coalesce(display_name || '#' || public_tag::text, "
+            b"'unknown_player_name_placeholder_value')) = lower(:search::text)"
+        )
+        out_commas = run("format", "--dialect", "postgresql", sql=with_commas)
+        self.assertEqual(out_commas.returncode, 0)
+        self.assertIn(b"coalesce(display_name || '#' || public_tag::text, 'unknown_player_name_placeholder_value')", out_commas.stdout)
+
+    def test_select_inline_vs_wrapped_width_limit(self):
+        short_select = run("format", "--dialect", "postgresql", sql=b"SELECT 1 FROM t")
+        self.assertEqual(short_select.returncode, 0)
+        self.assertEqual(short_select.stdout, b"SELECT 1\nFROM t")
+
+        long_expr = b"coalesce(very_long_column_name_one, very_long_column_name_two, very_long_column_name_three) AS result_value"
+        long_select = run("format", "--dialect", "postgresql", sql=b"SELECT " + long_expr + b" FROM t")
+        self.assertEqual(long_select.returncode, 0)
+        self.assertTrue(long_select.stdout.startswith(b"SELECT\n" + SQL_INDENT_BYTES))
+
+        edge_select = b"SELECT coalesce(alpha_beta_gamma_delta_eps_zeta_eta_theta_iota_kappa_ab, 1) AS x"
+        self.assertEqual(len(edge_select), 80)
+        top_level = run("format", "--dialect", "postgresql", sql=edge_select)
+        self.assertEqual(top_level.returncode, 0)
+        self.assertTrue(top_level.stdout.startswith(b"SELECT coalesce("))
+
+        nested = b"SELECT 1 FROM t WHERE EXISTS (SELECT 1 FROM u WHERE EXISTS (" + edge_select + b"))"
+        nested_out = run("format", "--dialect", "postgresql", sql=nested)
+        self.assertEqual(nested_out.returncode, 0)
+        self.assertIn(b"SELECT\n" + SQL_INDENT_BYTES * 3 + b"coalesce(", nested_out.stdout)
+
+    def test_format_depth_limit(self):
+        # Note: the CLI parser rejects bare paren nesting > 64 levels before the
+        # formatter runs; exact SEQUEL_FORMAT_DEPTH_MAX is tested via
+        # sequel_format_tokens in sql_format_api_test.c.
+        deep = b"(" * (FORMAT_DEPTH_MAX + 1) + b"1" + b")" * (FORMAT_DEPTH_MAX + 1)
+        result = run("format", "--dialect", "postgresql", sql=deep)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, b"")
 
     @unittest.skipIf(os.name == "nt", "POSIX pseudo-terminal required")
     def test_interactive_stdin_does_not_wait(self):

@@ -5,6 +5,7 @@
 #include <sequel/parser.h>
 #include <sequel/dialect.h>
 #include <sequel/diagnostics.h>
+#include <sequel/limits.h>
 
 struct sequel_lexed_document {
   char *source;
@@ -80,10 +81,10 @@ static int sequel_lexer_append_diagnostic(sequel_lexed_document_t *document, seq
   return 1;
 }
 
-static size_t sequel_lexer_scan_quoted(const char *source, size_t length, size_t start, char quote) {
+static size_t sequel_lexer_scan_quoted(const char *source, size_t length, size_t start, char quote, bool allow_backslash_escape) {
   size_t i = start + 1;
   while (i < length) {
-    if (source[i] == '\\' && i + 1 < length) {
+    if (allow_backslash_escape && source[i] == '\\' && i + 1 < length) {
       i += 2;
       continue;
     }
@@ -99,9 +100,11 @@ static size_t sequel_lexer_scan_quoted(const char *source, size_t length, size_t
   return length;
 }
 
-static int sequel_lexer_quoted_token_is_terminated(const char *source, size_t start, size_t end, size_t length, char quote) {
+static int sequel_lexer_quoted_token_is_terminated(const char *source, size_t start, size_t end, size_t length, char quote, bool allow_backslash_escape) {
   if (end <= start + 1 || end != length || source[end - 1] != quote)
     return 0;
+  if (!allow_backslash_escape)
+    return 1;
   size_t backslashes = 0;
   for (size_t i = end - 1; i > start && source[i - 1] == '\\'; --i)
     ++backslashes;
@@ -217,11 +220,15 @@ static sequel_status_t sequel_lexer_scan_document(const sequel_source_view_t *so
       if (!settings->retain_comments)
         continue;
     } else if (source->data[i] == '/' && i + 1 < source->length && source->data[i + 1] == '*') {
+      bool nested_comments = settings->dialect != SEQUEL_MYSQL;
       i += 2;
       size_t depth = 1;
+      size_t max_depth = 1;
       while (i + 1 < source->length && depth) {
-        if (source->data[i] == '/' && source->data[i + 1] == '*') {
+        if (nested_comments && source->data[i] == '/' && source->data[i + 1] == '*') {
           ++depth;
+          if (depth > max_depth)
+            max_depth = depth;
           i += 2;
         } else if (source->data[i] == '*' && source->data[i + 1] == '/') {
           --depth;
@@ -234,7 +241,7 @@ static sequel_status_t sequel_lexer_scan_document(const sequel_source_view_t *so
       i = terminated ? i : source->length;
       kind = SEQUEL_TOKEN_BLOCK_COMMENT;
       flags = SEQUEL_TOKEN_FLAG_COMMENT;
-      if (depth > 64)
+      if (max_depth > (size_t)SEQUEL_DEPTH_MAX)
         flags |= SEQUEL_TOKEN_FLAG_RECOVERED;
       if (!terminated)
         flags |= SEQUEL_TOKEN_FLAG_UNTERMINATED;
@@ -261,10 +268,10 @@ static sequel_status_t sequel_lexer_scan_document(const sequel_source_view_t *so
       while (prefix_end < source->length && sequel_lexer_is_word_part((unsigned char)source->data[prefix_end]))
         ++prefix_end;
       if (prefix_end < source->length && source->data[prefix_end] == '\'') {
-        i = sequel_lexer_scan_quoted(source->data, source->length, prefix_end, '\'');
+        i = sequel_lexer_scan_quoted(source->data, source->length, prefix_end, '\'', true);
         kind = SEQUEL_TOKEN_STRING;
         flags = SEQUEL_TOKEN_FLAG_LITERAL | SEQUEL_TOKEN_FLAG_DIALECT_SPECIFIC;
-        if (i == source->length && !sequel_lexer_quoted_token_is_terminated(source->data, prefix_end, i, source->length, '\''))
+        if (i == source->length && !sequel_lexer_quoted_token_is_terminated(source->data, prefix_end, i, source->length, '\'', true))
           flags |= SEQUEL_TOKEN_FLAG_UNTERMINATED;
       } else {
         ++i;
@@ -289,18 +296,23 @@ static sequel_status_t sequel_lexer_scan_document(const sequel_source_view_t *so
       if (!terminated)
         flags |= SEQUEL_TOKEN_FLAG_UNTERMINATED;
     } else if ((source->data[i] == 'U' || source->data[i] == 'u') && i + 2 < source->length && source->data[i + 1] == '&' && source->data[i + 2] == '\'') {
-      i = sequel_lexer_scan_quoted(source->data, source->length, i + 2, '\'');
+      size_t quote_start = i + 2;
+      bool allow_escape = settings->dialect == SEQUEL_MYSQL || settings->dialect == SEQUEL_CLICKHOUSE;
+      i = sequel_lexer_scan_quoted(source->data, source->length, quote_start, '\'', allow_escape);
       kind = SEQUEL_TOKEN_STRING;
       flags = SEQUEL_TOKEN_FLAG_LITERAL | SEQUEL_TOKEN_FLAG_DIALECT_SPECIFIC;
-      if (i == source->length && !sequel_lexer_quoted_token_is_terminated(source->data, start, i, source->length, '\''))
+      if (i == source->length && !sequel_lexer_quoted_token_is_terminated(source->data, quote_start, i, source->length, '\'', allow_escape))
         flags |= SEQUEL_TOKEN_FLAG_UNTERMINATED;
     } else if ((source->data[i] == 'E' || source->data[i] == 'e' || source->data[i] == 'B' || source->data[i] == 'b' || source->data[i] == 'X' || source->data[i] == 'x' || source->data[i] == 'N' ||
                 source->data[i] == 'n') &&
                i + 1 < source->length && source->data[i + 1] == '\'') {
-      i = sequel_lexer_scan_quoted(source->data, source->length, i + 1, '\'');
+      size_t quote_start = i + 1;
+      bool is_escape_string = source->data[i] == 'E' || source->data[i] == 'e';
+      bool allow_escape = is_escape_string || settings->dialect == SEQUEL_MYSQL || settings->dialect == SEQUEL_CLICKHOUSE;
+      i = sequel_lexer_scan_quoted(source->data, source->length, quote_start, '\'', allow_escape);
       kind = SEQUEL_TOKEN_STRING;
       flags = SEQUEL_TOKEN_FLAG_LITERAL | SEQUEL_TOKEN_FLAG_DIALECT_SPECIFIC;
-      if (i == source->length && !sequel_lexer_quoted_token_is_terminated(source->data, start, i, source->length, '\''))
+      if (i == source->length && !sequel_lexer_quoted_token_is_terminated(source->data, quote_start, i, source->length, '\'', allow_escape))
         flags |= SEQUEL_TOKEN_FLAG_UNTERMINATED;
     } else if (source->data[i] == '$' && settings->dialect == SEQUEL_CLICKHOUSE) {
       size_t delimiter_end = i + 1;
@@ -339,11 +351,12 @@ static sequel_status_t sequel_lexer_scan_document(const sequel_source_view_t *so
         flags |= SEQUEL_TOKEN_FLAG_LITERAL;
     } else if (source->data[i] == '\'' || source->data[i] == '"' || source->data[i] == '`' || (source->data[i] == '[' && sequel_dialect_definition(settings->dialect)->supports_bracket_identifiers)) {
       char quote = source->data[i++];
-      i = sequel_lexer_scan_quoted(source->data, source->length, start, quote == '[' ? ']' : quote);
-      kind = quote == '\'' || (quote == '"' && settings->dialect == SEQUEL_MYSQL) ? SEQUEL_TOKEN_STRING : SEQUEL_TOKEN_QUOTED_IDENTIFIER;
+      bool allow_escape = (settings->dialect == SEQUEL_MYSQL && (quote == '\'' || quote == '"')) || (settings->dialect == SEQUEL_CLICKHOUSE && quote == '\'');
       char closing_quote = quote == '[' ? ']' : quote;
+      i = sequel_lexer_scan_quoted(source->data, source->length, start, closing_quote, allow_escape);
+      kind = quote == '\'' || (quote == '"' && settings->dialect == SEQUEL_MYSQL) ? SEQUEL_TOKEN_STRING : SEQUEL_TOKEN_QUOTED_IDENTIFIER;
       flags = (kind == SEQUEL_TOKEN_STRING ? SEQUEL_TOKEN_FLAG_LITERAL : 0) | ((quote == '"' && settings->dialect == SEQUEL_MYSQL) ? SEQUEL_TOKEN_FLAG_DIALECT_SPECIFIC : 0);
-      if (i == source->length && !sequel_lexer_quoted_token_is_terminated(source->data, start, i, source->length, closing_quote))
+      if (i == source->length && !sequel_lexer_quoted_token_is_terminated(source->data, start, i, source->length, closing_quote, allow_escape))
         flags |= SEQUEL_TOKEN_FLAG_UNTERMINATED;
     } else if (isdigit((unsigned char)source->data[i]) || (source->data[i] == '.' && i + 1 < source->length && isdigit((unsigned char)source->data[i + 1]))) {
       ++i;
@@ -464,7 +477,7 @@ static sequel_status_t sequel_lexer_scan_document(const sequel_source_view_t *so
       i += 2;
       kind = SEQUEL_TOKEN_OPERATOR;
     } else if ((source->data[i] == '?' && (settings->dialect == SEQUEL_SQLITE || settings->dialect == SEQUEL_MYSQL)) || source->data[i] == '$' ||
-               (source->data[i] == ':' && i > 0 && source->data[i - 1] != ':' && i + 1 < source->length &&
+               (source->data[i] == ':' && (i == 0 || source->data[i - 1] != ':') && i + 1 < source->length &&
                 (sequel_lexer_is_word_start((unsigned char)source->data[i + 1]) || (settings->dialect == SEQUEL_SQLITE && isdigit((unsigned char)source->data[i + 1])))) ||
                (source->data[i] == '@' &&
                 (i + 1 >= source->length || sequel_lexer_is_word_part((unsigned char)source->data[i + 1]) || (settings->dialect == SEQUEL_MYSQL && source->data[i + 1] == '@')))) {

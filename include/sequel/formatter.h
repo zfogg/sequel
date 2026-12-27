@@ -10,6 +10,25 @@
 #include <sequel/parser.h>
 #include <sequel/status.h>
 
+/** Number of spaces or tabs per indentation level. */
+#ifndef SEQUEL_FORMAT_INDENT_SIZE
+#define SEQUEL_FORMAT_INDENT_SIZE 2
+#endif
+
+/** Non-zero when SEQUEL_FORMAT_INDENT_STYLE is "tabs". */
+#ifndef SEQUEL_FORMAT_INDENT_STYLE_TABS
+#define SEQUEL_FORMAT_INDENT_STYLE_TABS 0
+#endif
+
+/** Indentation style emitted by the formatter ("spaces" or "tabs"). */
+#ifndef SEQUEL_FORMAT_INDENT_STYLE
+#if SEQUEL_FORMAT_INDENT_STYLE_TABS
+#define SEQUEL_FORMAT_INDENT_STYLE "tabs"
+#else
+#define SEQUEL_FORMAT_INDENT_STYLE "spaces"
+#endif
+#endif
+
 SEQUEL_EXTERN_C_BEGIN
 
 /** @brief Selects the formatter's preservation and recovery strategy. */

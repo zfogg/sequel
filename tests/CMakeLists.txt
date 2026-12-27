@@ -7,6 +7,11 @@ foreach(test IN ITEMS sql sql_sanitize sql_clickhouse sql_format migrated)
 endforeach()
 add_executable(sequel-api-test sql_format_api_test.c)
 target_link_libraries(sequel-api-test PRIVATE sequel::sequel)
+target_compile_definitions(sequel-api-test PRIVATE
+  SEQUEL_DEPTH_MAX=${SEQUEL_DEPTH_MAX}
+  SEQUEL_FORMAT_DEPTH_MAX=${SEQUEL_FORMAT_DEPTH_MAX}
+  SEQUEL_FORMAT_INDENT_SIZE=${SEQUEL_FORMAT_INDENT_SIZE}
+  SEQUEL_FORMAT_INDENT_STYLE_TABS=${_sequel_indent_style_tabs})
 add_test(NAME sequel-api COMMAND sequel-api-test)
 
 add_executable(sequel-parser-api-test parse_api_test.c)
@@ -30,6 +35,10 @@ if(SEQUEL_BUILD_CLI)
     add_test(NAME sequel-${test} COMMAND ${Python3_EXECUTABLE}
       ${CMAKE_CURRENT_SOURCE_DIR}/test_${test}.py $<TARGET_FILE:sequel-cli>)
   endforeach()
+  set_property(TEST sequel-binary APPEND PROPERTY ENVIRONMENT
+    "SEQUEL_FORMAT_INDENT_STYLE=${SEQUEL_FORMAT_INDENT_STYLE}"
+    "SEQUEL_FORMAT_INDENT_SIZE=${SEQUEL_FORMAT_INDENT_SIZE}"
+    "SEQUEL_FORMAT_DEPTH_MAX=${SEQUEL_FORMAT_DEPTH_MAX}")
 endif()
 
 add_executable(sequel-selective-test selective_test.c)

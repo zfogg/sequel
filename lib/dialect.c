@@ -26,7 +26,7 @@ static const sequel_clause_definition_t clauses[] = {
 static const sequel_dialect_definition_t definitions[] = {
     [SEQUEL_GENERIC] = {.id = SEQUEL_GENERIC,
                         .name = "generic",
-                        .supports_bracket_identifiers = true,
+                        .supports_bracket_identifiers = false,
                         .supports_named_parameters = true,
                         .supports_numbered_parameters = true,
                         .keywords = keywords,
