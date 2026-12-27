@@ -6,6 +6,7 @@
 #include <sequel/parser.h>
 
 #include "model.h"
+#include "tokens.h"
 
 typedef struct {
   size_t node_capacity;
@@ -47,30 +48,10 @@ static sequel_syntax_kind_t sequel_parser_statement_kind(const sequel_lexed_docu
   const sequel_token_t *token = &tokens[token_index];
   if (token->kind != SEQUEL_TOKEN_KEYWORD)
     return SEQUEL_SYNTAX_UNKNOWN_STATEMENT;
-  switch (token->keyword_id) {
-  case SEQUEL_KEYWORD_SELECT:
-    return SEQUEL_SYNTAX_SELECT_STATEMENT;
-  case SEQUEL_KEYWORD_INSERT:
-    return SEQUEL_SYNTAX_INSERT_STATEMENT;
-  case SEQUEL_KEYWORD_UPDATE:
-    return SEQUEL_SYNTAX_UPDATE_STATEMENT;
-  case SEQUEL_KEYWORD_DELETE:
-    return SEQUEL_SYNTAX_DELETE_STATEMENT;
-  case SEQUEL_KEYWORD_EXPLAIN:
-    return SEQUEL_SYNTAX_EXPLAIN_STATEMENT;
-  case SEQUEL_KEYWORD_CREATE:
-    return SEQUEL_SYNTAX_CREATE_STATEMENT;
-  case SEQUEL_KEYWORD_ALTER:
-    return SEQUEL_SYNTAX_ALTER_STATEMENT;
-  case SEQUEL_KEYWORD_DROP:
-    return SEQUEL_SYNTAX_DROP_STATEMENT;
-  case SEQUEL_KEYWORD_BEGIN:
-  case SEQUEL_KEYWORD_COMMIT:
-  case SEQUEL_KEYWORD_ROLLBACK:
-    return SEQUEL_SYNTAX_TRANSACTION_STATEMENT;
-  case SEQUEL_KEYWORD_MERGE:
-    return SEQUEL_SYNTAX_MERGE_STATEMENT;
-  case SEQUEL_KEYWORD_WITH: {
+  sequel_syntax_kind_t kind = sequel_keyword_statement_kind(token->keyword_id);
+  if (kind != SEQUEL_SYNTAX_UNKNOWN_STATEMENT)
+    return kind;
+  if (token->keyword_id == SEQUEL_KEYWORD_WITH) {
     size_t depth = 0;
     for (size_t i = token_index + 1; i < count; ++i) {
       if (tokens[i].kind == SEQUEL_TOKEN_EOF)
@@ -102,11 +83,8 @@ static sequel_syntax_kind_t sequel_parser_statement_kind(const sequel_lexed_docu
         }
       }
     }
-    return SEQUEL_SYNTAX_UNKNOWN_STATEMENT;
   }
-  default:
-    return SEQUEL_SYNTAX_UNKNOWN_STATEMENT;
-  }
+  return SEQUEL_SYNTAX_UNKNOWN_STATEMENT;
 }
 
 static int sequel_parser_append_node(sequel_syntax_document_t *document, sequel_parser_capacities_t *caps, sequel_syntax_node_t node) {

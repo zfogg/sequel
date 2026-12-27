@@ -3,3 +3,4 @@ IndentWidth: 2
 ColumnLimit: 200
 SortIncludes: Never
 SeparateDefinitionBlocks: Always
+MaxEmptyLinesToKeep: 1
