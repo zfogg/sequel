@@ -1,3 +1,5 @@
+set(CMAKE_C_STANDARD 23)
+set(CMAKE_C_STANDARD_REQUIRED ON)
 find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
 add_executable(sequel-probe sql_probe.c)
 target_link_libraries(sequel-probe PRIVATE sequel::sequel)
