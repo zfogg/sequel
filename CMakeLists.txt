@@ -1,16 +1,13 @@
 cmake_minimum_required(VERSION 3.24)
-if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
-  include("${CMAKE_CURRENT_SOURCE_DIR}/deps/cmake-utils/build_system/Multiple.cmake")
-  cmake_utils_select_build_system()
-endif()
+include("${CMAKE_CURRENT_SOURCE_DIR}/deps/cmake-utils/Toolchain.cmake")
+cmake_utils_toolchain_pre_project()
 
 project(sequel VERSION 0.5.0 LANGUAGES C CXX)
 if(DEFINED CMAKE_C_STANDARD AND CMAKE_C_STANDARD MATCHES "^(90|99|11|17)$")
   message(FATAL_ERROR "sequel requires C23 or newer (got CMAKE_C_STANDARD=${CMAKE_C_STANDARD})")
 endif()
-include(${CMAKE_CURRENT_SOURCE_DIR}/deps/cmake-utils/CacheLauncher.cmake)
+cmake_utils_toolchain_post_project()
 include(${CMAKE_CURRENT_SOURCE_DIR}/deps/cmake-utils/CxxApi.cmake)
-cmake_utils_configure_cache_launcher()
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
@@ -309,6 +306,3 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/sequel.pc
 configure_file(cmake/sequel-cxx.pc.in ${CMAKE_CURRENT_BINARY_DIR}/sequel-cxx.pc @ONLY)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/sequel-cxx.pc
   DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)
-
-include(${CMAKE_CURRENT_SOURCE_DIR}/deps/cmake-utils/build_system/LinkerSummary.cmake)
-cmake_utils_log_toolchain_summary()
