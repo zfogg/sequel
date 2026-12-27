@@ -309,3 +309,6 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/sequel.pc
 configure_file(cmake/sequel-cxx.pc.in ${CMAKE_CURRENT_BINARY_DIR}/sequel-cxx.pc @ONLY)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/sequel-cxx.pc
   DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)
+
+include(${CMAKE_CURRENT_SOURCE_DIR}/deps/cmake-utils/build_system/LinkerSummary.cmake)
+cmake_utils_log_toolchain_summary()
