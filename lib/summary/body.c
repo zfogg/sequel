@@ -282,7 +282,7 @@ static int sequel_summary_append_body_summary_impl(char **text, size_t *length, 
       size_t value_end = value;
       while (value_end < range.end && !isspace((unsigned char)source[value_end]) && source[value_end] != ')')
         ++value_end;
-      bool parameter = source[value] == '$' || source[value] == '?' || (value_end - value >= 9 && !memcmp(source + value, "sqlc.arg(", 9));
+      bool parameter = value < range.end && (source[value] == '$' || source[value] == '?' || (value_end - value >= 9 && !memcmp(source + value, "sqlc.arg(", 9)));
       char numeric[32];
       size_t numeric_length = value_end - value;
       if (numeric_length >= sizeof(numeric))

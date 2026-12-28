@@ -24,12 +24,12 @@ static void sequel_summary_collapse_set_statements(char *text) {
   }
 }
 
-static void sequel_summary_redact_clickhouse_where(char *text) {
-  char *cursor = strchr(text, ';');
+static void sequel_summary_redact_clickhouse_where(char **text, size_t *capacity) {
+  char *cursor = strchr(*text, ';');
   if (!cursor)
     return;
-  ++cursor;
-  while ((cursor = strstr(cursor, "WHERE ")) != NULL) {
+  size_t search_offset = (size_t)(cursor - *text) + 1;
+  while ((cursor = strstr(*text + search_offset, "WHERE ")) != NULL) {
     char *end = strchr(cursor + 6, ';');
     if (!end)
       end = cursor + strlen(cursor);
@@ -38,11 +38,30 @@ static void sequel_summary_redact_clickhouse_where(char *text) {
       if (*candidate == '=')
         equals = candidate;
     if (equals && equals + 1 < end) {
+      size_t equals_offset = (size_t)(equals - *text);
+      size_t end_offset = (size_t)(end - *text);
+      size_t old_length = end_offset - (equals_offset + 1);
+      if (old_length < 3) {
+        size_t extra = 3 - old_length;
+        size_t current_length = strlen(*text);
+        if (current_length > SIZE_MAX - extra - 1)
+          sequel_abort(SEQUEL_ERR_LIMIT);
+        size_t required = current_length + extra + 1;
+        if (required > *capacity) {
+          char *grown = realloc(*text, required);
+          if (!grown)
+            sequel_abort(SEQUEL_ERR_NOMEM);
+          *text = grown;
+          *capacity = required;
+        }
+        equals = *text + equals_offset;
+        end = *text + end_offset;
+      }
       memmove(equals + 4, end, strlen(end) + 1);
       memcpy(equals + 1, "…", 3);
-      cursor = equals + 4;
+      search_offset = equals_offset + 4;
     } else {
-      cursor = end;
+      search_offset = (size_t)(end - *text);
     }
   }
 }
@@ -54,7 +73,10 @@ void sequel_analysis_summary_from_query(const sequel_query_document_t *query, co
       --sanitized_length;
     if (sanitized_length && sanitized[sanitized_length - 1] == ';')
       --sanitized_length;
-    char *copy = malloc(sanitized_length + original.length + 1);
+    if (sanitized_length > SIZE_MAX - 1 || original.length > SIZE_MAX - sanitized_length - 1)
+      sequel_abort(SEQUEL_ERR_LIMIT);
+    size_t copy_capacity = sanitized_length + original.length + 1;
+    char *copy = malloc(copy_capacity);
     if (!copy)
       sequel_abort(SEQUEL_ERR_NOMEM);
     memcpy(copy, sanitized, sanitized_length);
@@ -80,7 +102,7 @@ void sequel_analysis_summary_from_query(const sequel_query_document_t *query, co
       --sanitized_length;
     sequel_summary_collapse_set_statements(copy);
     if (sequel_query_dialect(query) == SEQUEL_CLICKHOUSE)
-      sequel_summary_redact_clickhouse_where(copy);
+      sequel_summary_redact_clickhouse_where(&copy, &copy_capacity);
     sanitized_length = strlen(copy);
     const char *limit = strstr(original.data, "LIMIT ");
     if (limit && isdigit((unsigned char)limit[6]) && !isdigit((unsigned char)limit[7])) {
@@ -105,6 +127,21 @@ void sequel_analysis_summary_from_query(const sequel_query_document_t *query, co
       if (!rendered_index)
         break;
       size_t digits = (size_t)(source_end - source_index - 1);
+      if (digits > 1) {
+        size_t extra = digits - 1;
+        if (sanitized_length > SIZE_MAX - extra - 1)
+          sequel_abort(SEQUEL_ERR_LIMIT);
+        size_t required = sanitized_length + extra + 1;
+        if (required > copy_capacity) {
+          size_t rendered_offset = (size_t)(rendered_index - copy);
+          char *grown = realloc(copy, required);
+          if (!grown)
+            sequel_abort(SEQUEL_ERR_NOMEM);
+          copy = grown;
+          copy_capacity = required;
+          rendered_index = copy + rendered_offset;
+        }
+      }
       size_t suffix = strlen(rendered_index + 2);
       memmove(rendered_index + digits + 1, rendered_index + 2, suffix + 1);
       memcpy(rendered_index + 1, source_index + 1, digits);
@@ -166,7 +203,7 @@ void sequel_analysis_summary_from_query(const sequel_query_document_t *query, co
   }
   if (summary.data && !starts_with_cte && !summary_has_cte && numeric_limit_count == 2 && !strstr(source.data, "CASE")) {
     char *first_limit = strstr(summary.data, "LIMIT ");
-    char *second_limit = first_limit ? strstr(first_limit + 7, "LIMIT ") : NULL;
+    char *second_limit = first_limit && first_limit[6] ? strstr(first_limit + 7, "LIMIT ") : NULL;
     if (first_limit && second_limit) {
       bool lateral = strstr(source.data, "CROSS JOIN LATERAL") != NULL;
       first_limit[6] = lateral ? '?' : '1';
@@ -186,7 +223,7 @@ void sequel_analysis_summary_from_query(const sequel_query_document_t *query, co
   }
   if (summary.data && strstr(source.data, "JOIN LATERAL") && !lateral) {
     char *first_limit = strstr(summary.data, "LIMIT ");
-    char *second_limit = first_limit ? strstr(first_limit + 7, "LIMIT ") : NULL;
+    char *second_limit = first_limit && first_limit[6] ? strstr(first_limit + 7, "LIMIT ") : NULL;
     if (first_limit) {
       if (second_limit && numeric_limit_count == 1) {
         first_limit[6] = '?';
@@ -232,7 +269,10 @@ void sequel_analysis_summary_from_query(const sequel_query_document_t *query, co
     cursor[6] = '?';
     cursor[14] = '?';
   }
-  char *copy = malloc(summary.length + source.length + 1);
+  if (summary.length > SIZE_MAX - 1 || source.length > SIZE_MAX - summary.length - 1)
+    sequel_abort(SEQUEL_ERR_LIMIT);
+  size_t copy_capacity = summary.length + source.length + 1;
+  char *copy = malloc(copy_capacity);
   if (!copy)
     sequel_abort(SEQUEL_ERR_NOMEM);
   if (summary.length && summary.data)
@@ -242,7 +282,7 @@ void sequel_analysis_summary_from_query(const sequel_query_document_t *query, co
   const char *source_index = source.data;
   char *rendered_index = copy;
   size_t output_length = summary.length;
-  while (preserve_array_indexes && (source_index = strchr(source_index, '[')) != NULL) {
+  while (preserve_array_indexes && source_index && (source_index = strchr(source_index, '[')) != NULL) {
     const char *source_end = source_index + 1;
     while (source_end < source.data + source.length && isdigit((unsigned char)*source_end))
       ++source_end;
@@ -254,6 +294,21 @@ void sequel_analysis_summary_from_query(const sequel_query_document_t *query, co
     if (!rendered_index)
       break;
     size_t digits = (size_t)(source_end - source_index - 1);
+    if (digits > 1) {
+      size_t extra = digits - 1;
+      if (output_length > SIZE_MAX - extra - 1)
+        sequel_abort(SEQUEL_ERR_LIMIT);
+      size_t required = output_length + extra + 1;
+      if (required > copy_capacity) {
+        size_t rendered_offset = (size_t)(rendered_index - copy);
+        char *grown = realloc(copy, required);
+        if (!grown)
+          sequel_abort(SEQUEL_ERR_NOMEM);
+        copy = grown;
+        copy_capacity = required;
+        rendered_index = copy + rendered_offset;
+      }
+    }
     memmove(rendered_index + digits + 1, rendered_index + 2, strlen(rendered_index + 2) + 1);
     memcpy(rendered_index + 1, source_index + 1, digits);
     rendered_index += digits + 2;

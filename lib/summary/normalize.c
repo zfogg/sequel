@@ -143,7 +143,7 @@ int sequel_summary_normalize_projection_shape(char **text, size_t *length, size_
   char *mark = sequel_summary_find_text(*text, "SELECT ? FROM ") + strlen("SELECT ");
   size_t mark_offset = (size_t)(mark - *text);
   size_t extra = sequel_summary_ellipsis_length() - 1;
-  if (*length > SIZE_MAX - extra)
+  if (*length > SIZE_MAX - extra - 1)
     return 0;
   if (*length + extra + 1 > *capacity) {
     char *grown = realloc(*text, *length + extra + 1);
@@ -303,7 +303,7 @@ int sequel_summary_normalize_nested_subqueries(char **text, size_t *length, size
     char *using = sequel_summary_find_text(cursor, "USING(");
     if (using) {
       size_t offset = (size_t)(using - *text);
-      if (*length == SIZE_MAX)
+      if (*length > SIZE_MAX - 2)
         return 0;
       size_t required = *length + 2;
       if (required > *capacity) {

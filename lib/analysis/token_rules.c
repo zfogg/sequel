@@ -140,20 +140,23 @@ sequel_status_t sequel_analysis_adapt_lexed_tokens(const sequel_lexed_document_t
     int kind = sequel_analysis_shared_token_kind(token->kind);
     bool opening = kind == 0 && token->range.end == token->range.start + 1 && strchr("([{", source.data[token->range.start]);
     bool previous_open = *count && (*out)[*count - 1].kind == 0 && (*out)[*count - 1].t.n == 1 && strchr("([{", *(*out)[*count - 1].t.p);
-    (*out)[(*count)++] = (analysis_token_t){.t = {.p = source.data + token->range.start,
-                                                  .n = token->range.end - token->range.start,
-                                                  .word = kind == 1,
-                                                  .keyword = token->kind == SEQUEL_TOKEN_KEYWORD,
-                                                  .space = gap,
-                                                  .clickhouse = sequel_lexed_dialect(lexed) == SEQUEL_CLICKHOUSE},
-                                            .gap = gap,
-                                            .newline = newline || pending_newline,
-                                            .kind = kind,
-                                            .matching = 0,
-                                            .multiline = newline || (pending_newline && (!opening || previous_open)),
-                                            .flat_width = (*count > 1 ? (*out)[*count - 2].flat_width : 0) + token->range.end - token->range.start + 1,
-                                            .source_offset = token->range.start,
-                                            .rendered_offset = 0};
+    size_t index = *count;
+    size_t previous_width = index > 0 ? (*out)[index - 1].flat_width : 0;
+    (*out)[index] = (analysis_token_t){.t = {.p = source.data + token->range.start,
+                                             .n = token->range.end - token->range.start,
+                                             .word = kind == 1,
+                                             .keyword = token->kind == SEQUEL_TOKEN_KEYWORD,
+                                             .space = gap,
+                                             .clickhouse = sequel_lexed_dialect(lexed) == SEQUEL_CLICKHOUSE},
+                                       .gap = gap,
+                                       .newline = newline || pending_newline,
+                                       .kind = kind,
+                                       .matching = 0,
+                                       .multiline = newline || (pending_newline && (!opening || previous_open)),
+                                       .flat_width = previous_width + token->range.end - token->range.start + 1,
+                                       .source_offset = token->range.start,
+                                       .rendered_offset = 0};
+    *count = index + 1;
     previous_end = token->range.end;
     gap = false;
     pending_newline = false;

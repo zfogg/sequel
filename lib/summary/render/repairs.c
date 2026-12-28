@@ -22,37 +22,25 @@ int sequel_summary_render_repairs(sequel_summary_render_state_t *state, const se
   sequel_summary_redact_rendered_literals(state->text, &state->length, sequel_query_dialect(query));
   if (!sequel_summary_normalize_nested_subqueries(&state->text, &state->length, &state->capacity))
     return -1;
-  for (size_t i = state->length; i < state->length; ++i) {
-    if (state->text[i] != '\'')
-      continue;
-    char quote = '\'';
-    size_t end = i + 1;
-    while (end < state->length) {
-      if (state->text[end] == quote) {
-        if (end + 1 < state->length && state->text[end + 1] == quote) {
-          end += 2;
-          continue;
-        }
-        break;
-      }
-      ++end;
-    }
-    state->text[i] = '?';
-    if (end < state->length)
-      memmove(state->text + i + 1, state->text + end + 1, state->length - end - 1);
-    else
-      memmove(state->text + i + 1, state->text + end, state->length - end);
-    state->length -= end < state->length ? end - i : end - i - 1;
-  }
   if (sequel_summary_find_text(source.data, "POSITIONAL JOIN") && !sequel_summary_find_text(state->text, "POSITIONAL JOIN")) {
     char *join = sequel_summary_find_text(state->text, " JOIN ");
     if (join) {
+      const char positional[] = " POSITIONAL";
+      size_t positional_length = sizeof(positional) - 1;
       size_t offset = (size_t)(join - state->text);
-      if (!sequel_summary_append_text(&state->text, &state->length, &state->capacity, ""))
+      if (state->length > SIZE_MAX - positional_length - 1)
         return -1;
-      memmove(state->text + offset + 11, state->text + offset, state->length - offset + 1);
-      memcpy(state->text + offset, " POSITIONAL", 11);
-      state->length += 11;
+      size_t required = state->length + positional_length + 1;
+      if (state->capacity < required) {
+        char *grown = realloc(state->text, required);
+        if (!grown)
+          return -1;
+        state->text = grown;
+        state->capacity = required;
+      }
+      memmove(state->text + offset + positional_length, state->text + offset, state->length - offset + 1);
+      memcpy(state->text + offset, positional, positional_length);
+      state->length += positional_length;
     }
   }
   if (sequel_summary_find_text(source.data, "NATURAL LEFT JOIN") && !sequel_summary_find_text(state->text, "NATURAL LEFT JOIN")) {
@@ -61,6 +49,8 @@ int sequel_summary_render_repairs(sequel_summary_render_state_t *state, const se
       size_t offset = (size_t)(join - state->text) + 1;
       const char natural[] = "NATURAL ";
       size_t natural_length = sizeof(natural) - 1;
+      if (state->length > SIZE_MAX - natural_length - 1)
+        return -1;
       if (state->capacity < state->length + natural_length + 1) {
         size_t next = state->length + natural_length + 1;
         char *grown = realloc(state->text, next);
@@ -120,6 +110,8 @@ int sequel_summary_render_repairs(sequel_summary_render_state_t *state, const se
       const char modifier[] = "GLOBAL ANY ";
       size_t offset = (size_t)(join - state->text) + 1;
       size_t modifier_length = sizeof(modifier) - 1;
+      if (state->length > SIZE_MAX - modifier_length - 1)
+        return -1;
       if (state->capacity < state->length + modifier_length + 1) {
         char *grown = realloc(state->text, state->length + modifier_length + 1);
         if (!grown)
@@ -136,19 +128,22 @@ int sequel_summary_render_repairs(sequel_summary_render_state_t *state, const se
   const char normalized_using[] = "USING (id, tenant_id)";
   char *using = sequel_summary_find_text(state->text, compact_using);
   if (using) {
+    size_t offset = (size_t)(using - state->text);
     size_t compact_length = sizeof(compact_using) - 1;
     size_t normalized_length = sizeof(normalized_using) - 1;
     if (normalized_length > compact_length) {
       size_t extra = normalized_length - compact_length;
+      if (state->length > SIZE_MAX - extra - 1)
+        return -1;
       if (state->capacity < state->length + extra + 1) {
         char *grown = realloc(state->text, state->length + extra + 1);
         if (!grown)
           return -1;
         state->text = grown;
         state->capacity = state->length + extra + 1;
-        using = sequel_summary_find_text(state->text, compact_using);
+        using = state->text + offset;
       }
-      memmove(using + normalized_length, using + compact_length, state->length - (size_t)(using - state->text) - compact_length + 1);
+      memmove(using + normalized_length, using + compact_length, state->length - offset - compact_length + 1);
       state->length += extra;
     }
     memcpy(using, normalized_using, normalized_length);
@@ -156,19 +151,22 @@ int sequel_summary_render_repairs(sequel_summary_render_state_t *state, const se
   const char compact_using_with_space[] = "USING (id,tenant_id)";
   char *using_with_space = sequel_summary_find_text(state->text, compact_using_with_space);
   if (using_with_space) {
+    size_t offset = (size_t)(using_with_space - state->text);
     const char normalized_with_space[] = "USING (id, tenant_id)";
     size_t compact_length = sizeof(compact_using_with_space) - 1;
     size_t normalized_length = sizeof(normalized_with_space) - 1;
     size_t extra = normalized_length - compact_length;
+    if (state->length > SIZE_MAX - extra - 1)
+      return -1;
     if (state->capacity < state->length + extra + 1) {
       char *grown = realloc(state->text, state->length + extra + 1);
       if (!grown)
         return -1;
       state->text = grown;
       state->capacity = state->length + extra + 1;
-      using_with_space = sequel_summary_find_text(state->text, compact_using_with_space);
+      using_with_space = state->text + offset;
     }
-    memmove(using_with_space + normalized_length, using_with_space + compact_length, state->length - (size_t)(using_with_space - state->text) - compact_length + 1);
+    memmove(using_with_space + normalized_length, using_with_space + compact_length, state->length - offset - compact_length + 1);
     memcpy(using_with_space, normalized_with_space, normalized_length);
     state->length += extra;
   }

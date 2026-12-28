@@ -3,7 +3,7 @@
 
 void sequel_analysis_append_text(analysis_text *text, const char *data, size_t length) {
   sequel_work_tick(length);
-  if (length > SIZE_MAX - text->n - 1)
+  if (text->n > SIZE_MAX - 1 || length > SIZE_MAX - text->n - 1)
     sequel_abort(SEQUEL_ERR_LIMIT);
   size_t needed = text->n + length + 1;
   if (needed > text->capacity) {

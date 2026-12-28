@@ -126,6 +126,9 @@ static int sequel_summary_finalize_query(char **text, size_t *length, size_t *ca
                                          size_t outer_start, const sequel_statement_info_t *statements, size_t statement_count) {
   if (!sequel_summary_finish_render(text, length, capacity, out, query, source, outer_start, statements, statement_count))
     return 0;
+  *text = NULL;
+  *length = 0;
+  *capacity = 0;
   if (!sequel_summary_restore_numeric_limit_shape(&out->data, &out->length, &out->capacity, source, sequel_query_outer_limit_clause_range(query)) ||
       !sequel_summary_restore_numeric_offset_shape(&out->data, &out->length, &out->capacity, source) || !sequel_summary_restore_scalar_limit_shape(&out->data, &out->length, &out->capacity, source)) {
     sequel_text_result_free(out);
@@ -189,6 +192,9 @@ static int sequel_summary_render_redacted_multi(char **text, size_t *length, siz
     if (!duckdb_summary)
       return -1;
     free(*text);
+    *text = NULL;
+    *length = 0;
+    *capacity = 0;
     *out = (sequel_text_result_t){.data = duckdb_summary, .length = duckdb_length, .capacity = source.length + 1, .mode = SEQUEL_FORMAT_SYNTAX_AWARE};
     return 1;
   }
@@ -206,6 +212,10 @@ static int sequel_summary_render_redacted_multi(char **text, size_t *length, siz
       }
       memcpy(multi, replacement, sizeof(replacement));
       sequel_text_result_free(&sanitized);
+      free(*text);
+      *text = NULL;
+      *length = 0;
+      *capacity = 0;
       sequel_text_result_free(out);
       *out = (sequel_text_result_t){.data = multi, .length = sizeof(replacement) - 1, .capacity = sizeof(replacement), .mode = SEQUEL_FORMAT_SYNTAX_AWARE};
       return 1;
@@ -277,6 +287,12 @@ static int sequel_summary_render_redacted_multi(char **text, size_t *length, siz
     }
   }
   sequel_text_result_free(&sanitized);
+  if (!multi) {
+    multi = calloc(1, 1);
+    if (!multi)
+      return -1;
+    multi_capacity = 1;
+  }
   for (char *empty = sequel_summary_find_text(multi, ";;"); empty; empty = sequel_summary_find_text(multi, ";;")) {
     memmove(empty + 1, empty + 2, strlen(empty + 2) + 1);
     --multi_length;
@@ -312,6 +328,10 @@ static int sequel_summary_render_redacted_multi(char **text, size_t *length, siz
     normalized -= leading;
   }
   multi_length = normalized;
+  free(*text);
+  *text = NULL;
+  *length = 0;
+  *capacity = 0;
   sequel_text_result_free(out);
   *out = (sequel_text_result_t){.data = multi, .length = multi_length, .capacity = multi_capacity, .mode = SEQUEL_FORMAT_SYNTAX_AWARE};
   return 1;

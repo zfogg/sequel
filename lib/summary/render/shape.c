@@ -336,7 +336,7 @@ int sequel_summary_render_shape_phases(sequel_summary_render_state_t *state, con
         const char *from = sequel_summary_find_word(source.data, source.length, (size_t)(select - source.data), "FROM");
         if (!from)
           break;
-        const char *table = from + 5;
+        const char *table = from + 4;
         while (*table && isspace((unsigned char)*table))
           ++table;
         const char *end = table;

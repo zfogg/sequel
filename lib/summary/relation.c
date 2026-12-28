@@ -44,18 +44,23 @@ int sequel_summary_append_join_condition(char **text, size_t *length, size_t *ca
 int sequel_summary_append_relation_name(char **text, size_t *length, size_t *capacity, sequel_source_view_t source, const sequel_relation_info_t *relation) {
   size_t start = relation->name_range.start;
   size_t end = relation->name_range.end;
-  if (start > end || end > source.length || !sequel_summary_append_bytes(text, length, capacity, source.data + start, end - start))
+  if (start > end || end > source.length)
     return 0;
+  bool rendered_subquery = false;
   if (relation->kind == SEQUEL_RELATION_SUBQUERY && start < end && source.data[start] == '(') {
-    char *rendered = *text;
-    char *open = rendered + *length - (end - start);
-    char *select = sequel_summary_find_text(open, "SELECT ");
-    char *from = select ? sequel_summary_find_text(select, " FROM ") : NULL;
-    char *close = strrchr(open, ')');
-    if (select && from && close && close < rendered + *length) {
-      size_t offset = (size_t)(open - rendered);
-      *length = offset;
-      rendered[offset] = 0;
+    const char *open = source.data + start;
+    const char *subquery_end = source.data + end;
+    const char *select = sequel_summary_find_text(open, "SELECT ");
+    const char *from = select && select < subquery_end ? sequel_summary_find_text(select, " FROM ") : NULL;
+    const char *close = NULL;
+    for (const char *scan = subquery_end; scan > open; --scan) {
+      if (scan[-1] == ')') {
+        close = scan - 1;
+        break;
+      }
+    }
+    if (select && from && close && select < close && from < close) {
+      rendered_subquery = true;
       if (!sequel_summary_append_text(text, length, capacity, "(SELECT … FROM "))
         return 0;
       const char *table = from + 6;
@@ -70,6 +75,14 @@ int sequel_summary_append_relation_name(char **text, size_t *length, size_t *cap
       const char *order = sequel_summary_find_text(table_end, " ORDER BY ");
       const char *limit = sequel_summary_find_text(table_end, " LIMIT ");
       const char *inner_alias = sequel_summary_find_text(table_end, " AS ");
+      if (where && where >= close)
+        where = NULL;
+      if (order && order >= close)
+        order = NULL;
+      if (limit && limit >= close)
+        limit = NULL;
+      if (inner_alias && inner_alias >= close)
+        inner_alias = NULL;
       const char *bare_alias = table_end;
       while (bare_alias < close && isspace((unsigned char)*bare_alias))
         ++bare_alias;
@@ -79,7 +92,7 @@ int sequel_summary_append_relation_name(char **text, size_t *length, size_t *cap
       bool has_bare_alias = bare_alias < bare_alias_end && (!where || bare_alias < where) && (!order || bare_alias < order) && (!limit || bare_alias < limit) &&
                             !sequel_summary_word(bare_alias, (size_t)(close - bare_alias), 0, "WHERE") && !sequel_summary_word(bare_alias, (size_t)(close - bare_alias), 0, "ORDER") &&
                             !sequel_summary_word(bare_alias, (size_t)(close - bare_alias), 0, "LIMIT") && !sequel_summary_word(bare_alias, (size_t)(close - bare_alias), 0, "JOIN");
-      if (inner_alias && inner_alias < close && (!where || inner_alias < where) && (!order || inner_alias < order)) {
+      if (inner_alias && (!where || inner_alias < where) && (!order || inner_alias < order)) {
         const char *alias = inner_alias + strlen(" AS ");
         const char *alias_end = alias;
         while (alias_end < close && !isspace((unsigned char)*alias_end) && *alias_end != ')')
@@ -119,16 +132,18 @@ int sequel_summary_append_relation_name(char **text, size_t *length, size_t *cap
           return 0;
         join = sequel_summary_next_join_marker(on + strlen(" ON "), close);
       }
-      if (where && where < close && (!sequel_summary_append_text(text, length, capacity, " WHERE …")))
+      if (where && (!sequel_summary_append_text(text, length, capacity, " WHERE …")))
         return 0;
-      if (order && order < close && (!sequel_summary_append_text(text, length, capacity, " ORDER BY …")))
+      if (order && (!sequel_summary_append_text(text, length, capacity, " ORDER BY …")))
         return 0;
-      if (limit && limit < close && (!sequel_summary_append_text(text, length, capacity, " LIMIT ?")))
+      if (limit && (!sequel_summary_append_text(text, length, capacity, " LIMIT ?")))
         return 0;
       if (!sequel_summary_append_text(text, length, capacity, ")"))
         return 0;
     }
   }
+  if (!rendered_subquery && !sequel_summary_append_bytes(text, length, capacity, source.data + start, end - start))
+    return 0;
   if (end < source.length && source.data[end] == '(') {
     const char *close = strchr(source.data + end, ')');
     if (close && (!sequel_summary_append_text(text, length, capacity, "(…)")))

@@ -94,12 +94,16 @@ int sequel_summary_finalize_output(char **text, size_t *length, size_t *capacity
     ++separator_count;
   for (const char *cursor = *text; (cursor = strstr(cursor, "…ON CONFLICT")) != NULL; cursor += 1)
     ++separator_count;
-  if (separator_count && *length + separator_count + 1 > *capacity) {
-    char *grown = realloc(*text, *length + separator_count + 1);
-    if (!grown)
+  if (separator_count) {
+    if (*length > SIZE_MAX - separator_count - 1)
       return 0;
-    *text = grown;
-    *capacity = *length + separator_count + 1;
+    if (*length + separator_count + 1 > *capacity) {
+      char *grown = realloc(*text, *length + separator_count + 1);
+      if (!grown)
+        return 0;
+      *text = grown;
+      *capacity = *length + separator_count + 1;
+    }
   }
   for (char *match = strstr(*text, ")ON CONFLICT"); match; match = strstr(match + 1, ")ON CONFLICT")) {
     size_t offset = (size_t)(match - *text) + 1;
@@ -137,15 +141,21 @@ int sequel_summary_normalize_order_limit(char **text, size_t *length, size_t *ca
   const char replacement[] = "ORDER BY … LIMIT ";
   size_t old_length = sizeof("ORDER BY LIMIT ") - 1;
   size_t new_length = sizeof(replacement) - 1;
+  size_t extra = new_length - old_length;
   size_t offset = (size_t)(order_limit - *text);
-  char *grown = realloc(*text, *length + new_length - old_length + 1);
-  if (!grown)
+  if (*length > SIZE_MAX - extra - 1)
     return 0;
-  *text = grown;
+  size_t required = *length + extra + 1;
+  if (required > *capacity) {
+    char *grown = realloc(*text, required);
+    if (!grown)
+      return 0;
+    *text = grown;
+    *capacity = required;
+  }
   memmove(*text + offset + new_length, *text + offset + old_length, *length - offset - old_length + 1);
   memcpy(*text + offset, replacement, new_length);
-  *length += new_length - old_length;
-  *capacity = *length + 1;
+  *length += extra;
   return 1;
 }
 
@@ -290,24 +300,41 @@ void sequel_summary_redact_rendered_literals(char *text, size_t *length, sequel_
   }
 }
 
-static void sequel_summary_normalize_function_arguments(char *text, size_t *length) {
-  for (char *function = text; function;) {
-    function = sequel_summary_find_text(function, "argMax(");
+static int sequel_summary_normalize_function_arguments(char **text, size_t *length, size_t *capacity) {
+  for (size_t search_offset = 0; search_offset <= *length;) {
+    char *function = sequel_summary_find_text(*text + search_offset, "argMax(");
     if (!function)
-      return;
+      return 1;
     char *close = strchr(function + strlen("argMax("), ')');
     if (!close) {
-      function += strlen("argMax(");
+      search_offset = (size_t)(function - *text) + strlen("argMax(");
       continue;
     }
     const char replacement[] = "argMax(…)";
+    size_t offset = (size_t)(function - *text);
     size_t old_length = (size_t)(close + 1 - function);
     size_t new_length = sizeof(replacement) - 1;
+    if (new_length > old_length) {
+      size_t extra = new_length - old_length;
+      if (*length > SIZE_MAX - extra - 1)
+        return 0;
+      size_t required = *length + extra + 1;
+      if (required > *capacity) {
+        char *grown = realloc(*text, required);
+        if (!grown)
+          return 0;
+        *text = grown;
+        *capacity = required;
+      }
+      function = *text + offset;
+      close = function + old_length - 1;
+    }
     memmove(function + new_length, close + 1, strlen(close + 1) + 1);
     memcpy(function, replacement, new_length);
-    *length -= old_length - new_length;
-    function += new_length;
+    *length = *length + new_length - old_length;
+    search_offset = offset + new_length;
   }
+  return 1;
 }
 
 static void sequel_summary_collapse_adjacent_ellipsis(char *text, size_t *length) {
@@ -339,28 +366,29 @@ static void sequel_summary_collapse_duplicate_relation(char *text, size_t *lengt
   *length += sizeof("…") - 1 - 1;
 }
 
-void sequel_summary_normalize_projection(char *text, size_t *length) {
-  if (!text || !length)
-    return;
+int sequel_summary_normalize_projection(char **text, size_t *length, size_t *capacity) {
+  if (!text || !*text || !length || !capacity)
+    return 1;
   const char *operators[] = {"UNION ", "EXCEPT ", "INTERSECT ", "ALL "};
   for (size_t operator_index = 0; operator_index < 4; ++operator_index) {
     const char *operator = operators[operator_index];
     size_t width = strlen(operator);
-    for (char *match = sequel_summary_find_text(text, operator); match; match = sequel_summary_find_text(match + width, operator)) {
+    for (char *match = sequel_summary_find_text(*text, operator); match; match = sequel_summary_find_text(match + width, operator)) {
       while (match[width] == ' ')
         memmove(match + width, match + width + 1, strlen(match + width + 1) + 1), --*length;
     }
   }
-  sequel_summary_collapse_duplicate_relation(text, length);
-  sequel_summary_collapse_adjacent_ellipsis(text, length);
-  sequel_summary_normalize_function_arguments(text, length);
-  char *projection = sequel_summary_find_text(text, "SELECT ");
+  sequel_summary_collapse_duplicate_relation(*text, length);
+  sequel_summary_collapse_adjacent_ellipsis(*text, length);
+  if (!sequel_summary_normalize_function_arguments(text, length, capacity))
+    return 0;
+  char *projection = sequel_summary_find_text(*text, "SELECT ");
   if (!projection)
-    return;
+    return 1;
   /* In a WITH summary the first SELECT belongs to a CTE body.  Projection
    * normalization must target the outer query, otherwise a scalar CTE such as
    * pg_advisory_lock(...) is incorrectly collapsed to an ellipsis. */
-  if (!strncmp(text, "WITH ", 5)) {
+  if (!strncmp(*text, "WITH ", 5)) {
     for (char *candidate = projection; (candidate = sequel_summary_find_text(candidate + 1, "SELECT ")) != NULL;)
       projection = candidate;
   }
@@ -369,13 +397,30 @@ void sequel_summary_normalize_projection(char *text, size_t *length) {
   char *comma = strchr(projection_start, ',');
   char *open = strchr(projection_start, '(');
   if (!from || ((!comma || comma > from) && (!open || open > from)))
-    return;
+    return 1;
   while (from > projection && (from[-1] == ' ' || from[-1] == '\t' || from[-1] == '\r' || from[-1] == '\n'))
     --from;
   const char replacement[] = "SELECT …";
+  size_t projection_offset = (size_t)(projection - *text);
   size_t old_length = (size_t)(from - projection);
   size_t new_length = sizeof(replacement) - 1;
+  if (new_length > old_length) {
+    size_t extra = new_length - old_length;
+    if (*length > SIZE_MAX - extra - 1)
+      return 0;
+    size_t required = *length + extra + 1;
+    if (required > *capacity) {
+      char *grown = realloc(*text, required);
+      if (!grown)
+        return 0;
+      *text = grown;
+      *capacity = required;
+    }
+    projection = *text + projection_offset;
+    from = projection + old_length;
+  }
   memmove(projection + new_length, from, strlen(from) + 1);
   memcpy(projection, replacement, new_length);
-  *length -= old_length - new_length;
+  *length = *length + new_length - old_length;
+  return 1;
 }

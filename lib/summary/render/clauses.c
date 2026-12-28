@@ -227,7 +227,17 @@ int sequel_summary_render_clause_repairs(sequel_summary_render_state_t *state, c
         continue;
       const char *name = source.data + relations[i].name_range.start;
       size_t name_length = relations[i].name_range.end - relations[i].name_range.start;
-      if (sequel_summary_find_text(state->text, name))
+      bool already_rendered = false;
+      for (size_t pos = 0; pos + name_length <= state->length; ++pos) {
+        size_t k = 0;
+        while (k < name_length && toupper((unsigned char)state->text[pos + k]) == toupper((unsigned char)name[k]))
+          ++k;
+        if (k == name_length) {
+          already_rendered = true;
+          break;
+        }
+      }
+      if (already_rendered)
         continue;
       if (!sequel_summary_append_text(&state->text, &state->length, &state->capacity, " FROM ") || !sequel_summary_append_bytes(&state->text, &state->length, &state->capacity, name, name_length) ||
           !sequel_summary_append_text(&state->text, &state->length, &state->capacity, " WHERE"))

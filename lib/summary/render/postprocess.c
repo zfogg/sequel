@@ -84,10 +84,14 @@ int sequel_summary_render_postprocess(sequel_summary_render_state_t *state, cons
         return -1;
     }
     if ((!sequel_summary_find_text(state->text, " OVER ") || !sequel_summary_find_text(state->text, " FILTER ")) &&
-        (!sequel_query_cte_count(query) || statements[0].operation == SEQUEL_OPERATION_SELECT || statements[0].operation == SEQUEL_OPERATION_UNKNOWN))
-      sequel_summary_normalize_projection(state->text, &state->length);
-    if (settings->max_length && state->length > settings->max_length)
+        (!sequel_query_cte_count(query) || statements[0].operation == SEQUEL_OPERATION_SELECT || statements[0].operation == SEQUEL_OPERATION_UNKNOWN) &&
+        !sequel_summary_normalize_projection(&state->text, &state->length, &state->capacity))
+      return -1;
+    if (settings->max_length && state->length > settings->max_length) {
       state->length = settings->max_length;
+      if (state->text)
+        state->text[state->length] = '\0';
+    }
     if (state->text && sequel_summary_find_text(state->text, " OVER (…) FILTER (…) FROM ")) {
       char *from = sequel_summary_find_text(state->text, " OVER (…) FILTER (…) FROM ");
       char *table = from + strlen(" OVER (…) FILTER (…) FROM ");
@@ -235,6 +239,8 @@ int sequel_summary_render_postprocess(sequel_summary_render_state_t *state, cons
         size_t suffix_offset = (size_t)(end - state->text);
         size_t suffix_length = strlen(end);
         size_t replacement_length = sizeof(replacement) - 1;
+        if (prefix_length > SIZE_MAX - replacement_length - 1 || suffix_length > SIZE_MAX - prefix_length - replacement_length - 1)
+          return -1;
         size_t required = prefix_length + replacement_length + suffix_length + 1;
         if (required > state->capacity) {
           char *grown = realloc(state->text, required);
@@ -316,11 +322,15 @@ int sequel_summary_render_postprocess(sequel_summary_render_state_t *state, cons
       char *from = open ? sequel_summary_find_text(open, " FROM ") : NULL;
       if (open && from) {
         size_t insert = (size_t)(open - state->text);
-        char *grown = realloc(state->text, state->length + 3);
-        if (!grown)
+        if (state->length > SIZE_MAX - 3)
           return -1;
-        state->text = grown;
-        state->capacity = state->length + 3;
+        if (state->length + 3 > state->capacity) {
+          char *grown = realloc(state->text, state->length + 3);
+          if (!grown)
+            return -1;
+          state->text = grown;
+          state->capacity = state->length + 3;
+        }
         memmove(state->text + insert + 2, state->text + insert, state->length - insert + 1);
         memcpy(state->text + insert, "? ", 2);
         state->length += 2;
@@ -328,12 +338,29 @@ int sequel_summary_render_postprocess(sequel_summary_render_state_t *state, cons
         from = sequel_summary_find_text(open, " FROM ");
         if (from) {
           char *projection = open + strlen("(SELECT ");
-          size_t projection_length = (size_t)(from - projection);
-          memcpy(projection, sequel_summary_ellipsis(), sequel_summary_ellipsis_length());
-          if (projection_length > sequel_summary_ellipsis_length()) {
-            memmove(projection + sequel_summary_ellipsis_length(), from, state->length - (size_t)(from - state->text) + 1);
-            state->length -= projection_length - (sequel_summary_ellipsis_length());
+          size_t projection_offset = (size_t)(projection - state->text);
+          size_t from_offset = (size_t)(from - state->text);
+          size_t projection_length = from_offset - projection_offset;
+          size_t ellipsis_length = sequel_summary_ellipsis_length();
+          if (ellipsis_length > projection_length) {
+            size_t extra = ellipsis_length - projection_length;
+            if (state->length > SIZE_MAX - extra - 1)
+              return -1;
+            size_t required = state->length + extra + 1;
+            if (required > state->capacity) {
+              char *grown = realloc(state->text, required);
+              if (!grown)
+                return -1;
+              state->text = grown;
+              state->capacity = required;
+            }
+            memmove(state->text + projection_offset + ellipsis_length, state->text + from_offset, state->length - from_offset + 1);
+            state->length += extra;
+          } else if (projection_length > ellipsis_length) {
+            memmove(state->text + projection_offset + ellipsis_length, state->text + from_offset, state->length - from_offset + 1);
+            state->length -= projection_length - ellipsis_length;
           }
+          memcpy(state->text + projection_offset, sequel_summary_ellipsis(), ellipsis_length);
         }
       }
     }
@@ -346,10 +373,19 @@ int sequel_summary_render_postprocess(sequel_summary_render_state_t *state, cons
         limit = candidate = next;
       }
       if (limit) {
-        char *value = limit + strlen(" LIMIT ");
-        value[0] = '?';
-        value[1] = '\0';
-        state->length = strlen(state->text);
+        size_t value_offset = (size_t)(limit - state->text) + strlen(" LIMIT ");
+        if (value_offset > SIZE_MAX - 2)
+          return -1;
+        if (value_offset + 2 > state->capacity) {
+          char *grown = realloc(state->text, value_offset + 2);
+          if (!grown)
+            return -1;
+          state->text = grown;
+          state->capacity = value_offset + 2;
+        }
+        state->text[value_offset] = '?';
+        state->text[value_offset + 1] = '\0';
+        state->length = value_offset + 1;
       }
     }
     if (state->text && sequel_summary_find_text(source.data, " OFFSET ") && sequel_summary_find_text(source.data, " FETCH NEXT ")) {
@@ -419,7 +455,7 @@ int sequel_summary_render_postprocess(sequel_summary_render_state_t *state, cons
       const char *select = sequel_summary_find_word(source.data, source.length, 0, "SELECT");
       const char *from = select ? sequel_summary_find_word(source.data, source.length, (size_t)(select - source.data), "FROM") : NULL;
       if (from) {
-        const char *table = from + 5;
+        const char *table = from + 4;
         while (*table && isspace((unsigned char)*table))
           ++table;
         const char *end = table;
@@ -454,13 +490,18 @@ int sequel_summary_render_postprocess(sequel_summary_render_state_t *state, cons
       size_t new_length = sizeof(replacement) - 1;
       if (new_length > old_length) {
         size_t offset = (size_t)(select - state->text);
-        size_t required = state->length + new_length - old_length + 1;
-        char *grown = realloc(state->text, required);
-        if (!grown)
+        size_t extra = new_length - old_length;
+        if (state->length > SIZE_MAX - extra - 1)
           return -1;
-        state->text = grown;
-        state->capacity = required;
-        select = state->text + offset;
+        size_t required = state->length + extra + 1;
+        if (required > state->capacity) {
+          char *grown = realloc(state->text, required);
+          if (!grown)
+            return -1;
+          state->text = grown;
+          state->capacity = required;
+          select = state->text + offset;
+        }
       }
       memmove(select + new_length, select + old_length, strlen(select + old_length) + 1);
       memcpy(select, replacement, new_length);
@@ -619,11 +660,12 @@ int sequel_summary_render_postprocess(sequel_summary_render_state_t *state, cons
   }
   if (source_last_limit && (size_t)(source_last_limit - source.data) + 6 < source.length && isdigit((unsigned char)source_last_limit[6])) {
     const char *expression = source_last_limit + 6;
-    while (isdigit((unsigned char)*expression))
+    const char *source_end = source.data + source.length;
+    while (expression < source_end && isdigit((unsigned char)*expression))
       ++expression;
-    while (isspace((unsigned char)*expression))
+    while (expression < source_end && isspace((unsigned char)*expression))
       ++expression;
-    if (*expression == '+' || *expression == '-' || *expression == '*' || *expression == '/') {
+    if (expression < source_end && (*expression == '+' || *expression == '-' || *expression == '*' || *expression == '/')) {
       char *rendered_limit = sequel_summary_find_text(state->text, "LIMIT ");
       if (rendered_limit) {
         char *value = rendered_limit + 6;

@@ -63,6 +63,8 @@ int sequel_summary_restore_numeric_limit_shape(char **text, size_t *length, size
         size_t suffix_offset = (size_t)(rendered_end - *text);
         size_t suffix = *length - suffix_offset;
         size_t digits = (size_t)(source_value_end - source_value);
+        if (prefix > SIZE_MAX - digits - 1 || suffix > SIZE_MAX - prefix - digits - 1)
+          return 0;
         size_t result_length = prefix + digits + suffix;
         char *result = malloc(result_length + 1);
         if (!result)
@@ -90,6 +92,8 @@ int sequel_summary_restore_numeric_limit_shape(char **text, size_t *length, size
       if (*rendered_value != '?')
         return 1;
       size_t offset = (size_t)(rendered_value - *text);
+      if (*length > SIZE_MAX - 3)
+        return 0;
       if (*capacity < *length + 2 + 1) {
         char *grown = realloc(*text, *length + 3);
         if (!grown)
@@ -152,15 +156,21 @@ int sequel_summary_restore_numeric_limit_shape(char **text, size_t *length, size
   size_t old_length = rendered_digits;
   if (comma_limit && sequel_summary_find_text(rendered_value, ","))
     return 1;
-  if (replacement_length > old_length && *capacity < *length + replacement_length - old_length + 1) {
-    size_t needed = *length + replacement_length - old_length + 1;
-    char *grown = realloc(*text, needed);
-    if (!grown)
+  if (replacement_length > old_length) {
+    size_t extra = replacement_length - old_length;
+    if (*length > SIZE_MAX - extra - 1)
       return 0;
-    *text = grown;
-    *capacity = needed;
-    rendered_limit = sequel_summary_find_text(*text, "LIMIT ");
-    rendered_value = rendered_limit + strlen("LIMIT ");
+    size_t needed = *length + extra + 1;
+    if (*capacity < needed) {
+      size_t rendered_offset = (size_t)(rendered_limit - *text);
+      char *grown = realloc(*text, needed);
+      if (!grown)
+        return 0;
+      *text = grown;
+      *capacity = needed;
+      rendered_limit = *text + rendered_offset;
+      rendered_value = rendered_limit + strlen("LIMIT ");
+    }
   }
   if (replacement_length != old_length)
     memmove(rendered_value + replacement_length, rendered_value + old_length, *length - (size_t)(rendered_value - *text) - old_length + 1);
@@ -196,6 +206,8 @@ int sequel_summary_restore_numeric_offset_shape(char **text, size_t *length, siz
       size_t suffix_offset = (size_t)(rendered_end - *text);
       size_t suffix = *length - suffix_offset;
       size_t digits = (size_t)(source_limit_end - source_limit_value);
+      if (prefix > SIZE_MAX - digits - 1 || suffix > SIZE_MAX - prefix - digits - 1)
+        return 0;
       size_t result_length = prefix + digits + suffix;
       char *result = malloc(result_length + 1);
       if (!result)
@@ -223,6 +235,8 @@ int sequel_summary_restore_numeric_offset_shape(char **text, size_t *length, siz
   size_t prefix_length = (size_t)(rendered_offset - *text) + strlen("OFFSET ");
   size_t suffix_offset = prefix_length + 1;
   size_t suffix_length = *length - suffix_offset;
+  if (prefix_length > SIZE_MAX - source_digits - 1 || suffix_length > SIZE_MAX - prefix_length - source_digits - 1)
+    return 0;
   size_t replacement_length = prefix_length + source_digits + suffix_length;
   char *replacement = malloc(replacement_length + 1);
   if (!replacement)
@@ -281,6 +295,8 @@ int sequel_summary_restore_scalar_limit_shape(char **text, size_t *length, size_
   const char prefix[] = " LIMIT ? (SELECT \342\200\246 FROM ";
   const char separator[] = " LIMIT ";
   size_t replacement_length = sizeof(prefix) - 1 + (size_t)(table_end - table) + sizeof(separator) - 1 + (size_t)(inner_value_end - inner_value) + 1;
+  if (prefix_length > SIZE_MAX - replacement_length - 1 || tail_length > SIZE_MAX - prefix_length - replacement_length - 1)
+    return 0;
   size_t result_length = prefix_length + replacement_length + tail_length;
   char *result = malloc(result_length + 1);
   if (!result)

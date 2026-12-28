@@ -77,6 +77,8 @@ static void sequel_metadata_document_restore_array_literals(sequel_text_result_t
     size_t target_length = (size_t)(target_end - target) + 1;
     if (source_length > target_length) {
       size_t growth = source_length - target_length;
+      if (summary->capacity > SIZE_MAX - growth)
+        return;
       size_t target_offset = (size_t)(target - summary->data);
       char *grown = realloc(summary->data, summary->capacity + growth);
       if (!grown)
@@ -120,6 +122,8 @@ static void sequel_metadata_document_restore_array_indexes(sequel_text_result_t 
     size_t target_length = 3;
     if (source_length > target_length) {
       size_t growth = source_length - target_length;
+      if (summary->capacity > SIZE_MAX - growth)
+        return;
       char *grown = realloc(summary->data, summary->capacity + growth);
       if (!grown)
         return;
@@ -292,6 +296,10 @@ sequel_status_t sequel_metadata_document(const char *sql, size_t length, const s
       memchr(source.data + first_sql, ';', source.length - first_sql) && summary.data && sequel_text_equal_ci(summary.data, 6, "SELECT")) {
     const char prefix[] = "SET; ";
     size_t prefix_length = sizeof(prefix) - 1;
+    if (summary.length > SIZE_MAX - prefix_length - 1) {
+      status = SEQUEL_ERR_OVERFLOW;
+      goto done;
+    }
     char *expanded = realloc(summary.data, summary.length + prefix_length + 1);
     if (!expanded) {
       status = SEQUEL_ERR_NOMEM;

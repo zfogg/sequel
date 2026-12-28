@@ -321,24 +321,27 @@ sequel_status_t sequel_analyze_n(const char *sql, size_t n, const sequel_analysi
           sequel_text_result_t formatted_result = {0};
           if (sequel_analysis_format_sanitized(safe.p, safe.n, o.dialect, &formatted_result) == SEQUEL_OK) {
             sequel_analysis_charge(&a, 1);
+            const char *formatted_source = formatted_result.data;
+            size_t formatted_length = formatted_result.length;
             if (safe.n == sizeof("SELECT ?") - 1 && !memcmp(safe.p, "SELECT ?", safe.n)) {
-              sequel_text_result_free(&formatted_result);
-              formatted_result.data = malloc(safe.n + 1);
-              if (formatted_result.data) {
-                memcpy(formatted_result.data, safe.p, safe.n + 1);
-                formatted_result.length = safe.n;
-                formatted_result.capacity = safe.n + 1;
+              formatted_source = safe.p;
+              formatted_length = safe.n;
+            }
+            if (formatted_source) {
+              char *owned_formatted = malloc(formatted_length + 1);
+              if (owned_formatted) {
+                memcpy(owned_formatted, formatted_source, formatted_length);
+                owned_formatted[formatted_length] = '\0';
+                out->formatted = owned_formatted;
+                if (maps) {
+                  analysis_map *format_map = calloc(1, sizeof(*format_map));
+                  if (format_map) {
+                    sequel_analysis_build_format_map(format_map, safe.p, safe.n, owned_formatted, formatted_length);
+                    out->sanitized_to_formatted = (sequel_source_map_t){safe.n, formatted_length, format_map->p, format_map->n};
+                  }
+                }
               }
             }
-            out->formatted = formatted_result.data;
-            if (maps) {
-              analysis_map *format_map = calloc(1, sizeof(*format_map));
-              if (format_map) {
-                sequel_analysis_build_format_map(format_map, safe.p, safe.n, formatted_result.data, formatted_result.length);
-                out->sanitized_to_formatted = (sequel_source_map_t){safe.n, formatted_result.length, format_map->p, format_map->n};
-              }
-            }
-            formatted_result.data = NULL;
           }
           sequel_text_result_free(&formatted_result);
         }

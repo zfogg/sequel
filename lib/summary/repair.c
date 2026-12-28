@@ -159,14 +159,19 @@ int sequel_summary_repair_write_order(char **text, size_t *length, size_t *capac
       const char insertion[] = " ORDER BY …";
       size_t amount = sizeof(insertion) - 1;
       size_t offset = (size_t)(conflict - *text);
-      char *grown = realloc(*text, *length + amount + 1);
-      if (!grown)
+      if (*length > SIZE_MAX - amount - 1)
         return 0;
-      *text = grown;
+      size_t required = *length + amount + 1;
+      if (*capacity < required) {
+        char *grown = realloc(*text, required);
+        if (!grown)
+          return 0;
+        *text = grown;
+        *capacity = required;
+      }
       memmove(*text + offset + amount, *text + offset, *length - offset + 1);
       memcpy(*text + offset, insertion, amount);
       *length += amount;
-      *capacity = *length + 1;
     }
   }
   if (sequel_summary_word(source.data, source.length, 0, "DELETE") && sequel_summary_find_text(source.data, " ORDER BY ")) {
@@ -226,14 +231,19 @@ int sequel_summary_repair_mysql_update_aliases(char **text, size_t *length, size
       free(pattern);
       if (match) {
         size_t offset = (size_t)(match - *text) + strlen("JOIN ") + table_length;
-        char *grown = realloc(*text, *length + 4);
-        if (!grown)
+        if (*length > SIZE_MAX - 4)
           return 0;
-        *text = grown;
+        size_t required = *length + 4;
+        if (*capacity < required) {
+          char *grown = realloc(*text, required);
+          if (!grown)
+            return 0;
+          *text = grown;
+          *capacity = required;
+        }
         memmove(*text + offset + 4, *text + offset + 1, *length - offset);
         memcpy(*text + offset, " AS ", 4);
         *length += 3;
-        *capacity = *length + 1;
       }
     }
     cursor = (size_t)(join - source.data) + strlen("JOIN");
@@ -289,6 +299,8 @@ int sequel_summary_repair_group_order(char **text, size_t *length, size_t *capac
     return 1;
   const char having[] = " … HAVING … ";
   size_t offset = (size_t)(order - *text), having_length = sizeof(having) - 1;
+  if (*length > SIZE_MAX - having_length - 1)
+    return 0;
   if (*length + having_length + 1 > *capacity) {
     char *grown = realloc(*text, *length + having_length + 1);
     if (!grown)
