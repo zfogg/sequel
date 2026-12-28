@@ -1,4 +1,4 @@
-/* C engine SHA256: b6b7de0e86b56554163c360789b050592eef9588f9d766c32c60f1e76a62ad0a */
+/* C engine SHA256: 6d70c5c1cf6e48cb30d82556a314ab7030c707e95f4f1e9e1f82d9cd4e623b93 */
 #include "../lib/engine.c"
 #include "../lib/util/utf8.c"
 #include "utf8proc/utf8proc.c"

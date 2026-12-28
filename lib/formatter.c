@@ -233,21 +233,88 @@ typedef struct {
   bool grouped_condition;
 } sequel_fmt_tok_t;
 
-static bool sequel_formatter_select_fits_inline(const sequel_source_view_t source, const sequel_token_t *tokens, size_t start, size_t count, size_t indent_width) {
+static int sequel_formatter_is_cast_operator(const char *text, size_t length) { return length == 2 && text[0] == ':' && text[1] == ':'; }
+
+static int sequel_formatter_is_range_colon(const char *text, size_t length) { return length == 1 && text[0] == ':'; }
+
+/**
+ * @brief Predicts whether formatting will emit a space between two adjacent inline tokens.
+ * @param source Source text view.
+ * @param settings Effective formatting options.
+ * @param prev_tok Previous non-whitespace token on the same line.
+ * @param tok Current non-whitespace token.
+ * @param bracket_depth Active square-bracket nesting depth.
+ * @param brace_depth Active curly-brace nesting depth.
+ * @return 1 if a space will be emitted between @p prev_tok and @p tok, or 0 otherwise.
+ */
+static size_t sequel_formatter_inline_token_gap(const sequel_source_view_t source, const sequel_format_options_t *settings, const sequel_token_t *prev_tok, const sequel_token_t *tok,
+                                                size_t bracket_depth, size_t brace_depth) {
+  if (!prev_tok || !tok)
+    return 0;
+  size_t prev_length = 0;
+  const char *prev_text = sequel_formatter_token_text(source, prev_tok, &prev_length);
+  if (sequel_format_is_literal_replacement(prev_tok, settings))
+    prev_text = "?", prev_length = 1;
+  size_t text_length = 0;
+  const char *text = sequel_formatter_token_text(source, tok, &text_length);
+  if (sequel_format_is_literal_replacement(tok, settings))
+    text = "?", text_length = 1;
+  if (!prev_length || !text_length)
+    return 0;
+  char prev_last = prev_text[prev_length - 1];
+  if ((text[0] == '>' || text[0] == '<' || text[0] == '=' || text[0] == '+' || text[0] == '-') && prev_last != '(' && prev_last != '[' && prev_last != '{')
+    return 1;
+  bool punctuation = tok->kind == SEQUEL_TOKEN_PUNCTUATION;
+  bool no_space_before = sequel_formatter_no_space_before_punctuation(text, text_length, punctuation);
+  if (text_length == 1 && text[0] == ':')
+    no_space_before = true;
+  if (text_length == 1 && text[0] == '(' && prev_tok->kind == SEQUEL_TOKEN_KEYWORD && !sequel_formatter_token_is_word(source, prev_tok, "VALUES"))
+    no_space_before = false;
+  if (sequel_formatter_is_as_before_open_paren(prev_text, prev_length, text, text_length))
+    no_space_before = false;
+  bool cast_operator = sequel_token_is_operator(tok) && sequel_formatter_is_cast_operator(text, text_length);
+  bool range_colon = sequel_token_is_operator(tok) && sequel_formatter_is_range_colon(text, text_length);
+  bool after_cast_operator = prev_tok->kind == SEQUEL_TOKEN_OPERATOR && prev_length == 2 && prev_text[0] == ':' && prev_text[1] == ':';
+  bool colon_before_literal = sequel_formatter_colon_before_literal_needs_space(prev_tok->kind, prev_text, prev_length, tok->kind, bracket_depth, brace_depth);
+  bool after_range_colon = prev_tok->kind == SEQUEL_TOKEN_OPERATOR && prev_length == 1 && prev_text[0] == ':' && !colon_before_literal;
+  bool no_space_after_previous = sequel_formatter_no_space_after_punctuation(prev_tok->kind, prev_text, prev_length) && !colon_before_literal;
+  if (text[0] == '@' && prev_last == '@')
+    no_space_after_previous = true;
+  if ((prev_tok->kind == SEQUEL_TOKEN_PUNCTUATION || prev_tok->kind == SEQUEL_TOKEN_OPERATOR) && prev_length == 1 && prev_text[0] == ':' && prev_tok->range.end < source.length &&
+      isspace((unsigned char)source.data[prev_tok->range.end]) &&
+      (tok->kind == SEQUEL_TOKEN_NUMBER || tok->kind == SEQUEL_TOKEN_STRING || tok->kind == SEQUEL_TOKEN_BOOLEAN || tok->kind == SEQUEL_TOKEN_NULL))
+    no_space_after_previous = false;
+  if (sequel_token_is_operator(prev_tok) && prev_length == 1 && prev_text[0] == '#')
+    no_space_after_previous = true;
+  if (sequel_token_is_operator(prev_tok) && tok->kind == SEQUEL_TOKEN_NUMBER && prev_length == 1 && prev_text[0] == '-')
+    no_space_after_previous = true;
+  if (tok->kind == SEQUEL_TOKEN_OPERATOR && prev_tok->range.end == tok->range.start && (sequel_token_is_operator(prev_tok) || sequel_token_is_single_punctuation(prev_tok)))
+    no_space_after_previous = true;
+  bool question_after_equals = tok->kind == SEQUEL_TOKEN_OPERATOR && text_length == 1 && text[0] == '?' && prev_tok->kind == SEQUEL_TOKEN_OPERATOR && prev_length == 1 && prev_text[0] == '=';
+  if (sequel_token_is_operator(tok) && !range_colon && !no_space_after_previous && !sequel_formatter_compact_json_operator(tok, source, prev_text, prev_length) && !cast_operator)
+    return 1;
+  if (!cast_operator && !range_colon && !after_cast_operator && !after_range_colon && !no_space_before && (!no_space_after_previous || question_after_equals) &&
+      (sequel_token_kind_is_word(prev_tok->kind) || sequel_token_kind_is_word(tok->kind) || question_after_equals))
+    return 1;
+  return 0;
+}
+
+static bool sequel_formatter_select_fits_inline(const sequel_fmt_state_t *st, size_t start, size_t indent_width) {
+  const sequel_source_view_t source = st->source;
+  const sequel_token_t *tokens = st->tokens;
+  size_t count = st->token_count;
   size_t depth = 0;
+  size_t bracket_depth = st->bracket_depth;
+  size_t brace_depth = st->brace_depth;
   size_t span = indent_width + (tokens[start].range.end - tokens[start].range.start);
-  size_t prev_end = tokens[start].range.end;
   size_t expr_tokens = 0;
+  const sequel_token_t *prev_tok = &tokens[start];
   for (size_t i = start + 1; i < count; ++i) {
     const sequel_token_t *tok = &tokens[i];
     if (tok->kind == SEQUEL_TOKEN_EOF)
       break;
-    if (tok->kind == SEQUEL_TOKEN_WHITESPACE) {
-      if (tok->range.start == prev_end)
-        span += 1;
-      prev_end = tok->range.end;
+    if (tok->kind == SEQUEL_TOKEN_WHITESPACE)
       continue;
-    }
     if (sequel_token_kind_is_comment(tok->kind))
       return false;
     if (depth == 0) {
@@ -260,14 +327,26 @@ static bool sequel_formatter_select_fits_inline(const sequel_source_view_t sourc
     }
     if (tok->kind == SEQUEL_TOKEN_KEYWORD && (tok->keyword_id == SEQUEL_KEYWORD_SELECT || tok->keyword_id == SEQUEL_KEYWORD_CASE))
       return false;
-    if (sequel_formatter_is_open_paren(source, tok))
+    if (sequel_formatter_is_open_paren(source, tok)) {
+      if (sequel_formatter_token_is_word(source, prev_tok, "OVER"))
+        return false;
       ++depth;
-    else if (sequel_formatter_is_close_paren(source, tok) && depth)
+    } else if (sequel_formatter_is_close_paren(source, tok) && depth) {
       --depth;
-    if (tok->range.start > prev_end)
-      span += 1;
-    span += tok->range.end - tok->range.start;
-    prev_end = tok->range.end;
+    } else if (sequel_token_is_single_punctuation(tok)) {
+      char sym = source.data[tok->range.start];
+      if (sym == '[')
+        ++bracket_depth;
+      else if (sym == ']' && bracket_depth)
+        --bracket_depth;
+      else if (sym == '{')
+        ++brace_depth;
+      else if (sym == '}' && brace_depth)
+        --brace_depth;
+    }
+    span += sequel_formatter_inline_token_gap(source, st->settings, prev_tok, tok, bracket_depth, brace_depth);
+    span += sequel_format_is_literal_replacement(tok, st->settings) ? 1 : (tok->range.end - tok->range.start);
+    prev_tok = tok;
     ++expr_tokens;
     if (span > 80)
       return false;
@@ -275,31 +354,42 @@ static bool sequel_formatter_select_fits_inline(const sequel_source_view_t sourc
   return expr_tokens > 0 && depth == 0;
 }
 
-static sequel_wrap_kind_t sequel_formatter_group_wrap_kind(const sequel_source_view_t source, const sequel_token_t *tokens, size_t start, size_t count, size_t indent_width, bool allow_bool_wrap) {
+static sequel_wrap_kind_t sequel_formatter_group_wrap_kind(const sequel_fmt_state_t *st, size_t start, size_t indent_width, bool allow_bool_wrap) {
+  const sequel_source_view_t source = st->source;
+  const sequel_token_t *tokens = st->tokens;
+  size_t count = st->token_count;
   size_t depth = 1;
+  size_t bracket_depth = st->bracket_depth;
+  size_t brace_depth = st->brace_depth;
   bool has_direct_bool = false;
   bool has_direct_concat = false;
   bool has_direct_comma = false;
   bool has_nested_clause = false;
   bool between_pending = false;
   size_t span = indent_width + (tokens[start].range.end - tokens[start].range.start);
-  size_t prev_end = tokens[start].range.end;
+  const sequel_token_t *prev_tok = &tokens[start];
   for (size_t i = start + 1; i < count && depth > 0; ++i) {
     const sequel_token_t *tok = &tokens[i];
     if (tok->kind == SEQUEL_TOKEN_EOF)
       return SEQUEL_WRAP_NONE;
-    if (tok->kind == SEQUEL_TOKEN_WHITESPACE) {
-      if (tok->range.start == prev_end)
-        span += 1;
-      prev_end = tok->range.end;
+    if (tok->kind == SEQUEL_TOKEN_WHITESPACE)
       continue;
-    }
     if (sequel_token_kind_is_comment(tok->kind))
       return SEQUEL_WRAP_NONE;
-    if (tok->range.start > prev_end)
-      span += 1;
-    span += tok->range.end - tok->range.start;
-    prev_end = tok->range.end;
+    if (sequel_token_is_single_punctuation(tok)) {
+      char sym = source.data[tok->range.start];
+      if (sym == '[')
+        ++bracket_depth;
+      else if (sym == ']' && bracket_depth)
+        --bracket_depth;
+      else if (sym == '{')
+        ++brace_depth;
+      else if (sym == '}' && brace_depth)
+        --brace_depth;
+    }
+    span += sequel_formatter_inline_token_gap(source, st->settings, prev_tok, tok, bracket_depth, brace_depth);
+    span += sequel_format_is_literal_replacement(tok, st->settings) ? 1 : (tok->range.end - tok->range.start);
+    prev_tok = tok;
     if (sequel_formatter_is_open_paren(source, tok)) {
       if (++depth > (size_t)SEQUEL_FORMAT_DEPTH_MAX)
         return SEQUEL_WRAP_NONE;
@@ -321,8 +411,7 @@ static sequel_wrap_kind_t sequel_formatter_group_wrap_kind(const sequel_source_v
           between_pending = false;
         else if (tok->keyword_id == SEQUEL_KEYWORD_AND || tok->keyword_id == SEQUEL_KEYWORD_OR)
           has_direct_bool = true;
-      } else if (tok->kind == SEQUEL_TOKEN_OPERATOR && tok->range.end == tok->range.start + 2 &&
-                 source.data[tok->range.start] == '|' && source.data[tok->range.start + 1] == '|') {
+      } else if (tok->kind == SEQUEL_TOKEN_OPERATOR && tok->range.end == tok->range.start + 2 && source.data[tok->range.start] == '|' && source.data[tok->range.start + 1] == '|') {
         has_direct_concat = true;
       }
     }
@@ -335,10 +424,6 @@ static sequel_wrap_kind_t sequel_formatter_group_wrap_kind(const sequel_source_v
     return SEQUEL_WRAP_CONCAT;
   return SEQUEL_WRAP_NONE;
 }
-
-static int sequel_formatter_is_cast_operator(const char *text, size_t length) { return length == 2 && text[0] == ':' && text[1] == ':'; }
-
-static int sequel_formatter_is_range_colon(const char *text, size_t length) { return length == 1 && text[0] == ':'; }
 
 static int sequel_formatter_is_dot(const char *text, size_t length) { return length == 1 && text[0] == '.'; }
 
@@ -639,7 +724,8 @@ static void fmt_classify_token(sequel_fmt_state_t *st, const sequel_token_t *tok
       st->distinct_on_group = after_distinct < st->token_count && sequel_formatter_token_is_word(st->source, &st->tokens[after_distinct], "ON");
     }
   }
-  bool nested_case_start = keyword && token->keyword_id == SEQUEL_KEYWORD_CASE && st->previous_token && st->previous_token->kind == SEQUEL_TOKEN_KEYWORD && st->previous_token->keyword_id == SEQUEL_KEYWORD_THEN;
+  bool nested_case_start =
+      keyword && token->keyword_id == SEQUEL_KEYWORD_CASE && st->previous_token && st->previous_token->kind == SEQUEL_TOKEN_KEYWORD && st->previous_token->keyword_id == SEQUEL_KEYWORD_THEN;
   bool function_case_start = keyword && token->keyword_id == SEQUEL_KEYWORD_CASE && st->previous_token && sequel_token_is_single_punctuation(st->previous_token) &&
                              st->source.data[st->previous_token->range.start] == '(' && st->paren_depth > 0;
   if (select_start && st->paren_depth) {
@@ -713,7 +799,7 @@ static sequel_status_t fmt_emit_line_break(sequel_fmt_state_t *st, const sequel_
     sequel_status_t status = fmt_line_start(st, indent);
     if (status != SEQUEL_OK)
       return status;
-    if ((tok->select_start && !st->distinct_on_group && !sequel_formatter_select_fits_inline(st->source, st->tokens, tok->index, st->token_count, indent * (size_t)SEQUEL_FORMAT_INDENT_SIZE)) ||
+    if ((tok->select_start && !st->distinct_on_group && !sequel_formatter_select_fits_inline(st, tok->index, indent * (size_t)SEQUEL_FORMAT_INDENT_SIZE)) ||
         (sequel_formatter_is_clause_header(token->keyword_id) && !tok->select_start && !tok->upsert_on && !tok->window_boundary))
       st->pending_clause_body = true;
   }
@@ -763,7 +849,8 @@ static sequel_status_t fmt_handle_punctuation(sequel_fmt_state_t *st, const sequ
   if (!sequel_formatter_is_close_paren(st->source, token))
     return SEQUEL_OK;
   size_t active_query_depth = fmt_depth_top(&st->query_depths);
-  if (st->buf.length && st->buf.data[st->buf.length - 1] != '\n' && (active_query_depth == st->paren_depth + 1 || (st->nested_query && st->paren_depth == 0) || (st->projection_subquery && st->paren_depth == 0))) {
+  if (st->buf.length && st->buf.data[st->buf.length - 1] != '\n' &&
+      (active_query_depth == st->paren_depth + 1 || (st->nested_query && st->paren_depth == 0) || (st->projection_subquery && st->paren_depth == 0))) {
     sequel_status_t status = fmt_line_start(st, st->projection_subquery ? 1 : st->paren_depth);
     if (status != SEQUEL_OK)
       return status;
@@ -859,12 +946,14 @@ static sequel_status_t fmt_append_spacing(sequel_fmt_state_t *st, const sequel_f
     if (previous_length && previous_text[previous_length - 1] == '@')
       no_space_after_previous = true;
   }
-  if (st->previous_token && (st->previous_token->kind == SEQUEL_TOKEN_PUNCTUATION || st->previous_token->kind == SEQUEL_TOKEN_OPERATOR) && st->previous_token->range.end == st->previous_token->range.start + 1 &&
-      st->source.data[st->previous_token->range.start] == ':' && st->previous_token->range.end < st->source.length && isspace((unsigned char)st->source.data[st->previous_token->range.end]) &&
+  if (st->previous_token && (st->previous_token->kind == SEQUEL_TOKEN_PUNCTUATION || st->previous_token->kind == SEQUEL_TOKEN_OPERATOR) &&
+      st->previous_token->range.end == st->previous_token->range.start + 1 && st->source.data[st->previous_token->range.start] == ':' && st->previous_token->range.end < st->source.length &&
+      isspace((unsigned char)st->source.data[st->previous_token->range.end]) &&
       (token->kind == SEQUEL_TOKEN_NUMBER || token->kind == SEQUEL_TOKEN_STRING || token->kind == SEQUEL_TOKEN_BOOLEAN || token->kind == SEQUEL_TOKEN_NULL)) {
     no_space_after_previous = false;
   }
-  if (st->previous_token && sequel_token_is_operator(st->previous_token) && st->previous_token->range.end == st->previous_token->range.start + 1 && st->source.data[st->previous_token->range.start] == '#')
+  if (st->previous_token && sequel_token_is_operator(st->previous_token) && st->previous_token->range.end == st->previous_token->range.start + 1 &&
+      st->source.data[st->previous_token->range.start] == '#')
     no_space_after_previous = true;
   if (st->previous_token && sequel_token_is_operator(st->previous_token) && token->kind == SEQUEL_TOKEN_NUMBER && st->previous_token->range.end == st->previous_token->range.start + 1 &&
       st->source.data[st->previous_token->range.start] == '-')
@@ -935,7 +1024,7 @@ static sequel_status_t fmt_handle_after_token(sequel_fmt_state_t *st, const sequ
     size_t before_paren = st->buf.length >= text_length ? st->buf.length - text_length : 0;
     for (size_t pos = before_paren; pos > 0 && st->buf.data[pos - 1] != '\n'; --pos)
       col += (SEQUEL_FORMAT_INDENT_STYLE_TABS && st->buf.data[pos - 1] == '\t') ? (size_t)SEQUEL_FORMAT_INDENT_SIZE : 1;
-    sequel_wrap_kind_t kind = sequel_formatter_group_wrap_kind(st->source, st->tokens, tok->index, st->token_count, col, allow_bool_wrap);
+    sequel_wrap_kind_t kind = sequel_formatter_group_wrap_kind(st, tok->index, col, allow_bool_wrap);
     if (kind != SEQUEL_WRAP_NONE) {
       st->wrap_stack[st->paren_depth] = kind;
       sequel_status_t status = fmt_line_start(st, st->paren_depth + 1);

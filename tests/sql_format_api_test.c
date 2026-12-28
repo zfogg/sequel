@@ -99,6 +99,41 @@ int main(void) {
   CHECK(sequel_format(nested_edge_sql, SEQUEL_POSTGRESQL, wrapped, sizeof(wrapped), &length) == SEQUEL_OK);
   CHECK(strstr(wrapped, "SELECT\n" SQL_INDENT3 "coalesce(") != NULL);
 
+  /* Window specifications (OVER (...)) expand across multiple lines, so SELECT must break onto its own line;
+   * named window references (OVER w) stay inline when within the 80-column limit. */
+  const char *window_select_sql = "SELECT SUM(amount) OVER (PARTITION BY team,region ORDER BY created_at DESC,id) FROM sales";
+  const char *window_select_expected = "SELECT\n" SQL_INDENT "SUM(amount) OVER (\n" SQL_INDENT2 "PARTITION BY team, region\n" SQL_INDENT2 "ORDER BY created_at DESC, id\n" SQL_INDENT ")\n"
+                                       "FROM sales";
+  CHECK(sequel_format(window_select_sql, SEQUEL_POSTGRESQL, wrapped, sizeof(wrapped), &length) == SEQUEL_OK);
+  CHECK(length == strlen(window_select_expected) && strcmp(wrapped, window_select_expected) == 0);
+  CHECK(sequel_format(wrapped, SEQUEL_POSTGRESQL, wrapped_twice, sizeof(wrapped_twice), &length) == SEQUEL_OK);
+  CHECK(strcmp(wrapped, wrapped_twice) == 0);
+
+  const char *named_window_sql = "SELECT SUM(amount) OVER w FROM sales";
+  const char *named_window_expected = "SELECT SUM(amount) OVER w\nFROM sales";
+  CHECK(sequel_format(named_window_sql, SEQUEL_POSTGRESQL, wrapped, sizeof(wrapped), &length) == SEQUEL_OK);
+  CHECK(strcmp(wrapped, named_window_expected) == 0);
+
+  /* Compact unspaced operators inside parenthesized WHERE groups count normalized spacing
+   * toward the 80-column wrap limit so pass 1 and pass 2 agree (idempotency). */
+  const char *compact_where_sql = "SELECT id FROM p WHERE p.a = 1 AND (p.effective_to IS NULL OR p.effective_to>sqlc.arg(at_time)::timestamptz)";
+  const char *compact_where_expected =
+      "SELECT id\n"
+      "FROM p\n"
+      "WHERE\n" SQL_INDENT "p.a = 1\n" SQL_INDENT "AND (\n" SQL_INDENT2 "p.effective_to IS NULL\n" SQL_INDENT2 "OR p.effective_to > sqlc.arg(at_time)::timestamptz\n" SQL_INDENT ")";
+  CHECK(sequel_format(compact_where_sql, SEQUEL_POSTGRESQL, wrapped, sizeof(wrapped), &length) == SEQUEL_OK);
+  CHECK(strcmp(wrapped, compact_where_expected) == 0);
+  CHECK(sequel_format(wrapped, SEQUEL_POSTGRESQL, wrapped_twice, sizeof(wrapped_twice), &length) == SEQUEL_OK);
+  CHECK(strcmp(wrapped, wrapped_twice) == 0);
+
+  /* Over-spaced SELECT expressions that normalize to <= 80 columns stay inline on pass 1. */
+  const char *overspaced_select_sql = "SELECT coalesce ( alpha_beta_gamma_delta_eps_zeta_eta_theta_iota_kappa_ab , 1 ) AS x";
+  CHECK(strlen(overspaced_select_sql) > 80);
+  CHECK(sequel_format(overspaced_select_sql, SEQUEL_POSTGRESQL, wrapped, sizeof(wrapped), &length) == SEQUEL_OK);
+  CHECK(strcmp(wrapped, edge_select_sql) == 0);
+  CHECK(sequel_format(wrapped, SEQUEL_POSTGRESQL, wrapped_twice, sizeof(wrapped_twice), &length) == SEQUEL_OK);
+  CHECK(strcmp(wrapped, wrapped_twice) == 0);
+
   /* Verify compile-time indent defaults/macros match formatted output. */
   const char *indent_sql = "SELECT a, b FROM t";
   CHECK(sequel_format(indent_sql, SEQUEL_POSTGRESQL, wrapped, sizeof(wrapped), &length) == SEQUEL_OK);
