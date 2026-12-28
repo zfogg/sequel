@@ -312,6 +312,7 @@ int sequel_summary_normalize_nested_subqueries(char **text, size_t *length, size
           return 0;
         *text = grown;
         *capacity = required;
+        cursor = *text + projection_start + new_length;
       }
       memmove(*text + offset + 6, *text + offset + 5, *length - offset - 4);
       (*text)[offset + 5] = ' ';

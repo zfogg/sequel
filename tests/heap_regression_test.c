@@ -20,6 +20,7 @@ int main(void) {
        "ON CONFLICT (scope_id, symbol) DO UPDATE SET\n"
        "  replay_lineage_key = CASE WHEN EXCLUDED.replay_lineage_key <> '' THEN EXCLUDED.replay_lineage_key ELSE tradebot_inventory_states.replay_lineage_key END",
        SEQUEL_POSTGRESQL},
+      {"SELECT * FROM items WHERE id IN (SELECT a FROM table_alpha JOIN table_beta USING(id) WHERE status = 'ok' LIMIT 1)", SEQUEL_POSTGRESQL},
   };
 
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
