@@ -34,8 +34,8 @@ int sequel_summary_normalize_insert_clause_order(char **text, size_t *length, si
   memcpy(reordered + prefix_length, where, where_length);
   memcpy(reordered + prefix_length + where_length, returning, returning_length);
   reordered[*length] = '\0';
-  free(*text);
-  *text = reordered;
+  memcpy(*text, reordered, *length + 1);
+  free(reordered);
   (void)capacity;
   return 1;
 }
@@ -58,8 +58,8 @@ int sequel_summary_normalize_insert_conflict_order(char **text, size_t *length) 
   memcpy(reordered + prefix_length + where_length, conflict, conflict_length);
   memcpy(reordered + prefix_length + where_length + conflict_length, returning, returning_length);
   reordered[*length] = '\0';
-  free(*text);
-  *text = reordered;
+  memcpy(*text, reordered, *length + 1);
+  free(reordered);
   return 1;
 }
 
@@ -141,6 +141,7 @@ int sequel_summary_normalize_projection_shape(char **text, size_t *length, size_
   if (sequel_query_projection_count(query) <= 1 || !*text || !sequel_summary_find_text(*text, "SELECT ? FROM "))
     return 1;
   char *mark = sequel_summary_find_text(*text, "SELECT ? FROM ") + strlen("SELECT ");
+  size_t mark_offset = (size_t)(mark - *text);
   size_t extra = sequel_summary_ellipsis_length() - 1;
   if (*length > SIZE_MAX - extra)
     return 0;
@@ -150,9 +151,9 @@ int sequel_summary_normalize_projection_shape(char **text, size_t *length, size_
       return 0;
     *text = grown;
     *capacity = *length + extra + 1;
-    mark = *text + strlen("SELECT ");
+    mark = *text + mark_offset;
   }
-  memmove(mark + sequel_summary_ellipsis_length(), mark + 1, *length - (size_t)(mark - *text) + 1);
+  memmove(mark + sequel_summary_ellipsis_length(), mark + 1, *length - mark_offset);
   memcpy(mark, sequel_summary_ellipsis(), sequel_summary_ellipsis_length());
   *length += extra;
   return 1;

@@ -79,6 +79,16 @@ int sequel_summary_finalize_output(char **text, size_t *length, size_t *capacity
   *length = compacted;
   while (*length && isspace((unsigned char)(*text)[*length - 1]))
     --*length;
+  if (*length == SIZE_MAX)
+    return 0;
+  if (*capacity <= *length) {
+    char *grown = realloc(*text, *length + 1);
+    if (!grown)
+      return 0;
+    *text = grown;
+    *capacity = *length + 1;
+  }
+  (*text)[*length] = 0;
   size_t separator_count = 0;
   for (const char *cursor = *text; (cursor = strstr(cursor, ")ON CONFLICT")) != NULL; cursor += 1)
     ++separator_count;
@@ -223,8 +233,9 @@ void sequel_summary_redact_rendered_literals(char *text, size_t *length, sequel_
     if (start && text[start - 1] == 'E')
       --start;
     text[start] = '?';
-    memmove(text + start + 1, text + end + 1, *length - end - 1);
+    memmove(text + start + 1, text + end + 1, *length - end);
     *length -= end - start;
+    text[*length] = 0;
     i = start;
   }
   bracket_depth = 0;

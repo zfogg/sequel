@@ -103,6 +103,7 @@ int sequel_summary_render_postprocess(sequel_summary_render_state_t *state, cons
         const char replacement[] = "(SELECT …";
         size_t old_length = strlen("(SELECT *");
         size_t new_length = sizeof(replacement) - 1;
+        size_t inner_offset = (size_t)(inner - state->text);
         if (new_length > old_length) {
           size_t required = state->length + (new_length - old_length) + 1;
           if (required < state->length || required > state->capacity) {
@@ -111,6 +112,7 @@ int sequel_summary_render_postprocess(sequel_summary_render_state_t *state, cons
               return -1;
             state->text = grown;
             state->capacity = required > state->capacity * 2 ? required : state->capacity * 2;
+            inner = state->text + inner_offset;
           }
         }
         memmove(inner + new_length, inner + old_length, strlen(inner + old_length) + 1);
@@ -125,6 +127,7 @@ int sequel_summary_render_postprocess(sequel_summary_render_state_t *state, cons
         const char new_alias[] = ") AS b ON ?";
         size_t old_length = alias[7] == '?' ? strlen(") b ON ?") : sizeof(old_alias) - 1;
         size_t new_length = sizeof(new_alias) - 1;
+        size_t alias_offset = (size_t)(alias - state->text);
         if (new_length > old_length) {
           size_t required = state->length + (new_length - old_length) + 1;
           if (required < state->length || required > state->capacity) {
@@ -133,6 +136,7 @@ int sequel_summary_render_postprocess(sequel_summary_render_state_t *state, cons
               return -1;
             state->text = grown;
             state->capacity = required > state->capacity * 2 ? required : state->capacity * 2;
+            alias = state->text + alias_offset;
           }
         }
         memmove(alias + new_length, alias + old_length, strlen(alias + old_length) + 1);
@@ -634,14 +638,14 @@ int sequel_summary_render_postprocess(sequel_summary_render_state_t *state, cons
       }
     }
   }
-  if (sequel_query_outer_limit(query) && source_last_limit && source_last_limit[6] == '$') {
+  if (sequel_query_outer_limit(query) && source_last_limit && (size_t)(source_last_limit - source.data) + 6 < source.length && source_last_limit[6] == '$') {
     char *last_limit = NULL;
     for (char *cursor = state->text; (cursor = sequel_summary_find_text(cursor, "LIMIT ")) != NULL; ++cursor)
       last_limit = cursor;
     if (last_limit && !memcmp(last_limit, "LIMIT 1", sizeof("LIMIT 1") - 1))
       memcpy(last_limit, "LIMIT ?", sizeof("LIMIT ?") - 1);
   }
-  if (source_last_limit && source_last_limit[6] == '1') {
+  if (source_last_limit && (size_t)(source_last_limit - source.data) + 6 < source.length && source_last_limit[6] == '1') {
     char *last_limit = NULL;
     for (char *cursor = state->text; (cursor = sequel_summary_find_text(cursor, "LIMIT ?")) != NULL; cursor += 7)
       last_limit = cursor;
